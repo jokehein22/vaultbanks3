@@ -212,17 +212,6 @@ export default function Home() {
     }
   }, [withdrawMutation]);
 
-  // Set up in-app reward timer
-  useEffect(() => {
-    const interval = setInterval(() => {
-      // Every 2 minutes, attempt to claim in-app reward
-      if (document.visibilityState === 'visible') {
-        inappRewardMutation.mutate();
-      }
-    }, 120000); // 2 minutes
-
-    return () => clearInterval(interval);
-  }, [inappRewardMutation]);
 
   // Render content based on active tab
   const renderContent = () => {
