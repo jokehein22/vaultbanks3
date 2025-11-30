@@ -138,9 +138,16 @@ export const withdrawals = pgTable("withdrawals", {
   usdAmount: real("usd_amount").notNull(),
   countryCode: text("country_code"),
   bankInfoSummary: text("bank_info_summary"),
-  status: text("status").notNull().default("pending"), // pending, approved, rejected, processing, completed
+  status: text("status").notNull().default("pending"), // pending, approved, rejected, processing, completed, wise_pending, wise_failed, refunded
   adminNotes: text("admin_notes"),
   wiseTransferId: text("wise_transfer_id"),
+  wiseQuoteId: text("wise_quote_id"),
+  wiseRecipientId: integer("wise_recipient_id"),
+  wiseStatus: text("wise_status"), // incoming_payment_waiting, processing, funds_converted, outgoing_payment_sent, cancelled, etc.
+  wiseError: text("wise_error"),
+  targetCurrency: text("target_currency").default("USD"),
+  targetAmount: real("target_amount"),
+  wiseFee: real("wise_fee"),
   processedAt: timestamp("processed_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),

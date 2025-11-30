@@ -55,8 +55,10 @@ export interface IStorage {
   
   // Withdrawals
   getWithdrawalsByUserId(userId: number, limit?: number): Promise<Withdrawal[]>;
+  getWithdrawalById(id: number): Promise<Withdrawal | undefined>;
   createWithdrawal(withdrawal: InsertWithdrawal): Promise<Withdrawal>;
   updateWithdrawal(id: number, data: Partial<Withdrawal>): Promise<Withdrawal | undefined>;
+  refundWithdrawalPoints(withdrawalId: number): Promise<{ success: boolean; message: string }>;
   
   // Rewarded Popups
   getPopupsCountToday(userId: number): Promise<number>;
@@ -212,6 +214,51 @@ export class DatabaseStorage implements IStorage {
       .where(eq(withdrawals.id, id))
       .returning();
     return updatedWithdrawal;
+  }
+
+  async getWithdrawalById(id: number): Promise<Withdrawal | undefined> {
+    const [withdrawal] = await db
+      .select()
+      .from(withdrawals)
+      .where(eq(withdrawals.id, id));
+    return withdrawal;
+  }
+
+  async refundWithdrawalPoints(withdrawalId: number): Promise<{ success: boolean; message: string }> {
+    // Use a transaction to atomically refund points and update withdrawal status
+    const result = await db.transaction(async (tx) => {
+      // Get withdrawal inside transaction for consistency
+      const [withdrawal] = await tx
+        .select()
+        .from(withdrawals)
+        .where(eq(withdrawals.id, withdrawalId));
+      
+      if (!withdrawal) {
+        return { success: false, message: 'Withdrawal not found' };
+      }
+
+      if (['completed', 'refunded'].includes(withdrawal.status)) {
+        return { success: false, message: 'Cannot refund completed or already refunded withdrawal' };
+      }
+
+      // Use atomic increment to avoid race conditions
+      await tx
+        .update(users)
+        .set({ 
+          pointsBalance: sql`${users.pointsBalance} + ${withdrawal.pointsAmount}` 
+        })
+        .where(eq(users.id, withdrawal.userId));
+
+      // Mark withdrawal as refunded
+      await tx
+        .update(withdrawals)
+        .set({ status: 'refunded', updatedAt: new Date() })
+        .where(eq(withdrawals.id, withdrawalId));
+
+      return { success: true, message: `Refunded ${withdrawal.pointsAmount} points to user` };
+    });
+
+    return result;
   }
 
   // ==================== Rewarded Popups ====================

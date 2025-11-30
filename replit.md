@@ -1,7 +1,7 @@
 # VaultBanks - Telegram Mini App
 
 ## Overview
-VaultBanks is a Telegram Mini App (WebApp) that allows users to earn points by completing CPA offers, watching ads, and visiting content lockers. Points can be converted to USD based on a geo-tiered payout system and withdrawn to bank accounts.
+VaultBanks is a Telegram Mini App (WebApp) that allows users to earn points by completing CPA offers, watching ads, and visiting content lockers. Points can be converted to USD based on a geo-tiered payout system and withdrawn to bank accounts via Wise API integration.
 
 ## Tech Stack
 - **Frontend**: React + TypeScript + Vite + TailwindCSS + Shadcn UI
@@ -9,6 +9,7 @@ VaultBanks is a Telegram Mini App (WebApp) that allows users to earn points by c
 - **Database**: PostgreSQL (Neon) with Drizzle ORM
 - **Routing**: Wouter (frontend), Express (backend)
 - **State Management**: TanStack Query
+- **Payment Processing**: Wise API integration
 
 ## Project Structure
 ```
@@ -19,9 +20,11 @@ VaultBanks is a Telegram Mini App (WebApp) that allows users to earn points by c
 │   │   │   ├── OfferWall.tsx      # Offers grid + ad buttons
 │   │   │   ├── WithdrawForm.tsx   # Withdrawal form
 │   │   │   ├── History.tsx        # Earnings & withdrawals history
+│   │   │   ├── Referral.tsx       # Referral system UI
 │   │   │   └── Navigation.tsx     # Bottom tab bar
 │   │   ├── pages/
 │   │   │   ├── Home.tsx           # Main app page
+│   │   │   ├── Admin.tsx          # Admin panel (6 tabs)
 │   │   │   └── not-found.tsx
 │   │   ├── lib/
 │   │   │   ├── telegram.ts        # Telegram WebApp SDK helpers
@@ -33,7 +36,8 @@ VaultBanks is a Telegram Mini App (WebApp) that allows users to earn points by c
 │   ├── routes.ts           # API routes
 │   ├── storage.ts          # Database operations
 │   ├── db.ts               # Drizzle/Neon connection
-│   └── telegram.ts         # Telegram initData validation
+│   ├── telegram.ts         # Telegram initData validation
+│   └── wise.ts             # Wise API integration
 └── shared/
     └── schema.ts           # Drizzle models + geo payout config
 ```
@@ -48,6 +52,9 @@ VaultBanks is a Telegram Mini App (WebApp) that allows users to earn points by c
    - Tier 3 (CN, IN, and rest of world): 2000 pts = $2.50
 5. **Withdrawal System** - Minimum 2000 points, bank info collection
 6. **CPA Postback** - `/api/postback` endpoint for network callbacks
+7. **Referral System** - 10% bonus on referee earnings, signup bonuses
+8. **Multi-CPA Network Support** - Network-specific secrets, payout multipliers
+9. **Wise API Integration** - Automated withdrawal processing via Wise
 
 ## Security Features
 - **Postback Duplicate Prevention**: Each click_id can only be converted once (checked before processing)
@@ -59,33 +66,61 @@ VaultBanks is a Telegram Mini App (WebApp) that allows users to earn points by c
   - Unique ymid constraint to prevent replay attacks
 - **Geo Detection**: Uses Cloudflare headers, Telegram language_code mapping, or falls back to US tier
 - **Telegram Auth**: initData validation with HMAC-SHA256 (bypassed in dev mode)
+- **Wise Refund Protection**: Atomic transaction-based refund with SQL increment to prevent race conditions
+
+## Withdrawal Statuses
+- `pending` - Newly submitted, awaiting admin review
+- `approved` - Admin approved, ready for Wise processing
+- `rejected` - Admin rejected the withdrawal
+- `processing` - Wise transfer in progress (quote/recipient creation)
+- `wise_pending` - Transfer funded, waiting for Wise to complete payout
+- `wise_failed` - Wise transfer failed
+- `completed` - Successfully paid out
+- `refunded` - Cancelled and points restored to user
 
 ## API Endpoints
 - `GET /api/me` - Get user profile (auth via Telegram initData)
 - `GET /api/offers` - List active offers
 - `POST /api/click` - Track offer click, generate click_id
-- `POST /api/postback` - CPA network postback (60s cooldown)
+- `POST /api/postback` - CPA network postback (60s cooldown, network_id support)
 - `GET /api/leads` - User's lead history
 - `GET /api/withdrawals` - User's withdrawal history
 - `POST /api/withdraw` - Submit withdrawal request
 - `POST /api/rewarded-popup` - Claim popup reward (+30 pts)
 - `POST /api/inapp-reward` - Claim in-app ad reward (+20 pts)
+- `GET /api/referral/stats` - Get referral statistics
+- `POST /api/referral/apply` - Apply a referral code
 - `POST /api/admin/seed-offers` - Seed 10 default offers
+
+### Wise API Endpoints (Admin)
+- `GET /api/admin/wise/status` - Check Wise API configuration and balance
+- `POST /api/admin/wise/process/:id` - Process withdrawal via Wise
+- `GET /api/admin/wise/transfer/:id` - Get Wise transfer status
+- `POST /api/admin/wise/sync/:id` - Sync withdrawal status from Wise
+- `POST /api/admin/wise/cancel/:id` - Cancel Wise transfer
+- `POST /api/admin/wise/sync-all` - Batch sync all pending Wise transfers
+- `GET /api/admin/wise/requirements/:currency` - Get bank requirements for currency
+- `POST /api/webhooks/wise` - Wise webhook for status updates
 
 ## Environment Variables
 - `DATABASE_URL` - PostgreSQL connection string
 - `TELEGRAM_BOT_TOKEN` - For validating Telegram initData (optional in dev)
 - `POSTBACK_SECRET` - Secret for CPA postback validation (optional)
 - `MONETAG_ZONE_ID` - Monetag ad zone ID (3130840)
+- `WISE_API_TOKEN` - Wise API token for payment processing
+- `WISE_PROFILE_ID` - Wise business profile ID
+- `WISE_API_URL` - Wise API URL (defaults to sandbox)
 
 ## Database Tables
-- `users` - Telegram users with points balance
-- `offers` - CPA offers (10 seeded)
+- `users` - Telegram users with points balance, referral codes
+- `offers` - CPA offers (10 seeded), with network assignment
 - `clicks` - Click tracking with click_id
-- `leads` - Completed offers (CPA postbacks)
-- `withdrawals` - Withdrawal requests
+- `leads` - Completed offers (CPA postbacks), with network tracking
+- `withdrawals` - Withdrawal requests with Wise transfer tracking
 - `rewarded_popups` - Popup ad rewards
 - `inapp_rewards` - In-app ad session rewards
+- `cpa_networks` - Multi-network configuration
+- `referrals` - Referral tracking between users
 
 ## Development
 - Run `npm run dev` to start the app

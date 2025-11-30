@@ -39,10 +39,21 @@ import {
   ArrowLeft,
   Network,
   Copy,
-  Check
+  Check,
+  CreditCard,
+  RefreshCw,
+  Send,
+  Loader2,
+  Ban
 } from "lucide-react";
 import { Link } from "wouter";
 import type { User, Withdrawal, Offer, Lead, CpaNetwork } from "@shared/schema";
+
+interface WiseStatus {
+  configured: boolean;
+  balance: any[] | null;
+  balanceError: string | null;
+}
 
 interface AnalyticsData {
   totalUsers: number;
@@ -100,6 +111,9 @@ function WithdrawalRow({ withdrawal, onUpdate }: {
     rejected: 'bg-red-500/20 text-red-500',
     processing: 'bg-purple-500/20 text-purple-500',
     completed: 'bg-green-500/20 text-green-500',
+    wise_pending: 'bg-indigo-500/20 text-indigo-500',
+    wise_failed: 'bg-red-600/20 text-red-600',
+    refunded: 'bg-orange-500/20 text-orange-500',
   };
 
   return (
@@ -138,6 +152,9 @@ function WithdrawalRow({ withdrawal, onUpdate }: {
                   <SelectItem value="rejected">Rejected</SelectItem>
                   <SelectItem value="processing">Processing</SelectItem>
                   <SelectItem value="completed">Completed</SelectItem>
+                  <SelectItem value="wise_pending">Wise Pending</SelectItem>
+                  <SelectItem value="wise_failed">Wise Failed</SelectItem>
+                  <SelectItem value="refunded">Refunded</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -468,7 +485,57 @@ export default function Admin() {
     },
   });
 
+  // Wise API status
+  const { data: wiseStatus, isLoading: wiseLoading, refetch: refetchWiseStatus } = useQuery<WiseStatus>({
+    queryKey: ['/api/admin/wise/status'],
+  });
+
+  // Wise sync all mutation
+  const wiseSyncAllMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest('POST', '/api/admin/wise/sync-all', {});
+    },
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/withdrawals'] });
+      toast({ title: `Synced ${data.processed} withdrawal(s)` });
+    },
+    onError: () => {
+      toast({ title: "Failed to sync withdrawals", variant: "destructive" });
+    },
+  });
+
+  // Wise sync single withdrawal mutation
+  const wiseSyncMutation = useMutation({
+    mutationFn: async (withdrawalId: number) => {
+      return apiRequest('POST', `/api/admin/wise/sync/${withdrawalId}`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/withdrawals'] });
+      toast({ title: "Withdrawal synced with Wise" });
+    },
+    onError: (error: any) => {
+      toast({ title: error.message || "Failed to sync", variant: "destructive" });
+    },
+  });
+
+  // Wise cancel transfer mutation
+  const wiseCancelMutation = useMutation({
+    mutationFn: async (withdrawalId: number) => {
+      return apiRequest('POST', `/api/admin/wise/cancel/${withdrawalId}`, {});
+    },
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/withdrawals'] });
+      toast({ title: `Transfer cancelled. ${data.pointsRefunded} points refunded.` });
+    },
+    onError: (error: any) => {
+      toast({ title: error.message || "Failed to cancel", variant: "destructive" });
+    },
+  });
+
   const pendingWithdrawals = withdrawals.filter(w => w.status === 'pending');
+  const wiseWithdrawals = withdrawals.filter(w => 
+    ['approved', 'processing', 'wise_pending', 'wise_failed', 'refunded'].includes(w.status)
+  );
 
   return (
     <div className="min-h-screen bg-background">
@@ -488,7 +555,7 @@ export default function Admin() {
 
       <main className="container px-4 py-6 max-w-4xl mx-auto">
         <Tabs defaultValue="dashboard" className="space-y-6">
-          <TabsList className="grid grid-cols-5 w-full">
+          <TabsList className="grid grid-cols-6 w-full">
             <TabsTrigger value="dashboard" data-testid="tab-dashboard">
               <BarChart3 className="h-4 w-4 mr-2" />
               <span className="hidden sm:inline">Dashboard</span>
@@ -499,6 +566,15 @@ export default function Admin() {
               {pendingWithdrawals.length > 0 && (
                 <Badge variant="destructive" className="ml-2 h-5 w-5 p-0 flex items-center justify-center">
                   {pendingWithdrawals.length}
+                </Badge>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="payments" data-testid="tab-payments">
+              <CreditCard className="h-4 w-4 mr-2" />
+              <span className="hidden sm:inline">Payments</span>
+              {wiseWithdrawals.length > 0 && (
+                <Badge variant="secondary" className="ml-2 h-5 w-5 p-0 flex items-center justify-center">
+                  {wiseWithdrawals.length}
                 </Badge>
               )}
             </TabsTrigger>
@@ -649,6 +725,221 @@ export default function Admin() {
                     ))
                   )}
                 </ScrollArea>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="payments" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle>Wise Integration</CardTitle>
+                    <CardDescription>
+                      Automated payment processing via Wise (TransferWise)
+                    </CardDescription>
+                  </div>
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    onClick={() => refetchWiseStatus()}
+                    disabled={wiseLoading}
+                    data-testid="button-refresh-wise"
+                  >
+                    <RefreshCw className={`h-4 w-4 mr-2 ${wiseLoading ? 'animate-spin' : ''}`} />
+                    Refresh
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {wiseLoading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                  </div>
+                ) : wiseStatus?.configured ? (
+                  <>
+                    <div className="flex items-center gap-2 p-3 bg-green-500/10 border border-green-500/20 rounded-md">
+                      <CheckCircle className="h-5 w-5 text-green-500" />
+                      <span className="text-green-600 dark:text-green-400 font-medium">
+                        Wise API Connected
+                      </span>
+                    </div>
+                    
+                    {wiseStatus.balance && wiseStatus.balance.length > 0 && (
+                      <div className="space-y-2">
+                        <p className="text-sm font-medium">Account Balances:</p>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                          {wiseStatus.balance.map((b: any, i: number) => (
+                            <div key={i} className="bg-muted/50 p-2 rounded text-center">
+                              <p className="text-xs text-muted-foreground">{b.currency}</p>
+                              <p className="font-mono font-semibold">
+                                {b.amount?.value?.toLocaleString() || 0}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    
+                    {wiseStatus.balanceError && (
+                      <div className="flex items-center gap-2 p-3 bg-yellow-500/10 border border-yellow-500/20 rounded-md">
+                        <AlertCircle className="h-5 w-5 text-yellow-500" />
+                        <span className="text-sm text-yellow-600 dark:text-yellow-400">
+                          {wiseStatus.balanceError}
+                        </span>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div className="flex items-center gap-2 p-3 bg-yellow-500/10 border border-yellow-500/20 rounded-md">
+                    <AlertCircle className="h-5 w-5 text-yellow-500" />
+                    <div>
+                      <p className="text-yellow-600 dark:text-yellow-400 font-medium">
+                        Wise API Not Configured
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        Set WISE_API_TOKEN and WISE_PROFILE_ID environment variables
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle>Pending Payments ({wiseWithdrawals.length})</CardTitle>
+                    <CardDescription>
+                      Withdrawals ready for Wise processing
+                    </CardDescription>
+                  </div>
+                  <Button 
+                    variant="outline"
+                    size="sm"
+                    onClick={() => wiseSyncAllMutation.mutate()}
+                    disabled={wiseSyncAllMutation.isPending || !wiseStatus?.configured}
+                    data-testid="button-sync-all-wise"
+                  >
+                    {wiseSyncAllMutation.isPending ? (
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <RefreshCw className="h-4 w-4 mr-2" />
+                    )}
+                    Sync All
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent className="p-0">
+                <ScrollArea className="h-96">
+                  {wiseWithdrawals.length === 0 ? (
+                    <p className="p-4 text-center text-muted-foreground">
+                      No withdrawals pending payment processing
+                    </p>
+                  ) : (
+                    wiseWithdrawals.map(w => (
+                      <div 
+                        key={w.id} 
+                        className="flex items-center justify-between p-3 border-b last:border-0"
+                        data-testid={`wise-withdrawal-row-${w.id}`}
+                      >
+                        <div className="space-y-1 flex-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-medium">#{w.id}</span>
+                            <Badge 
+                              className={
+                                w.status === 'completed' ? 'bg-green-500/20 text-green-500' :
+                                w.status === 'wise_failed' ? 'bg-red-500/20 text-red-500' :
+                                w.status === 'wise_pending' ? 'bg-blue-500/20 text-blue-500' :
+                                w.status === 'processing' ? 'bg-purple-500/20 text-purple-500' :
+                                w.status === 'refunded' ? 'bg-orange-500/20 text-orange-500' :
+                                'bg-yellow-500/20 text-yellow-500'
+                              }
+                            >
+                              {w.status}
+                            </Badge>
+                            {w.wiseStatus && (
+                              <Badge variant="outline" className="text-xs">
+                                wise: {w.wiseStatus}
+                              </Badge>
+                            )}
+                          </div>
+                          <p className="text-sm text-muted-foreground">
+                            User #{w.userId} • ${w.usdAmount.toFixed(2)}
+                            {w.targetAmount && w.targetCurrency && (
+                              <> ({w.targetAmount.toFixed(2)} {w.targetCurrency})</>
+                            )}
+                          </p>
+                          {w.wiseTransferId && (
+                            <p className="text-xs text-muted-foreground font-mono">
+                              Transfer ID: {w.wiseTransferId}
+                            </p>
+                          )}
+                          {w.wiseError && (
+                            <p className="text-xs text-red-500">{w.wiseError}</p>
+                          )}
+                        </div>
+                        <div className="flex gap-2 shrink-0">
+                          {w.wiseTransferId && w.status !== 'completed' && (
+                            <>
+                              <Button 
+                                variant="outline" 
+                                size="sm"
+                                onClick={() => wiseSyncMutation.mutate(w.id)}
+                                disabled={wiseSyncMutation.isPending}
+                                data-testid={`button-sync-${w.id}`}
+                              >
+                                <RefreshCw className="h-3 w-3" />
+                              </Button>
+                              <Button 
+                                variant="destructive" 
+                                size="sm"
+                                onClick={() => wiseCancelMutation.mutate(w.id)}
+                                disabled={wiseCancelMutation.isPending}
+                                data-testid={`button-cancel-${w.id}`}
+                              >
+                                <Ban className="h-3 w-3" />
+                              </Button>
+                            </>
+                          )}
+                          {!w.wiseTransferId && w.status === 'approved' && (
+                            <Button 
+                              variant="default" 
+                              size="sm"
+                              disabled={!wiseStatus?.configured}
+                              data-testid={`button-process-${w.id}`}
+                            >
+                              <Send className="h-3 w-3 mr-1" />
+                              Process
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </ScrollArea>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Manual Processing</CardTitle>
+                <CardDescription>
+                  Process withdrawals manually via Wise API
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground">
+                  To process a withdrawal:
+                </p>
+                <ol className="list-decimal list-inside text-sm text-muted-foreground mt-2 space-y-1">
+                  <li>Approve the withdrawal in the Withdrawals tab</li>
+                  <li>Click "Process" to initiate Wise transfer</li>
+                  <li>Provide recipient bank details when prompted</li>
+                  <li>The system will create quote, recipient, and fund transfer automatically</li>
+                  <li>Use "Sync" to check transfer status updates from Wise</li>
+                </ol>
               </CardContent>
             </Card>
           </TabsContent>

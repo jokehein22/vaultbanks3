@@ -648,7 +648,7 @@ export async function registerRoutes(
       const withdrawalId = parseInt(req.params.id);
       const { status, adminNotes } = req.body;
 
-      if (!['pending', 'approved', 'rejected', 'processing', 'completed'].includes(status)) {
+      if (!['pending', 'approved', 'rejected', 'processing', 'completed', 'wise_pending', 'wise_failed', 'refunded'].includes(status)) {
         return res.status(400).json({ error: 'Invalid status' });
       }
 
@@ -1156,6 +1156,402 @@ export async function registerRoutes(
     } catch (error) {
       console.error('Error seeding offers:', error);
       res.status(500).json({ error: 'Failed to seed offers' });
+    }
+  });
+
+  // ==================== Wise API Integration ====================
+
+  // Check Wise configuration status (admin)
+  app.get('/api/admin/wise/status', authenticateUser, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { isWiseConfigured, getBalance } = await import('./wise');
+      
+      const configured = isWiseConfigured();
+      let balance = null;
+      let balanceError = null;
+      
+      if (configured) {
+        try {
+          const balances = await getBalance();
+          balance = balances;
+        } catch (err) {
+          balanceError = (err as Error).message;
+        }
+      }
+      
+      res.json({
+        configured,
+        balance,
+        balanceError,
+      });
+    } catch (error) {
+      console.error('Error checking Wise status:', error);
+      res.status(500).json({ error: 'Failed to check Wise status' });
+    }
+  });
+
+  // Process withdrawal via Wise (admin)
+  app.post('/api/admin/wise/process/:withdrawalId', authenticateUser, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { 
+        createQuote, 
+        createRecipient, 
+        createTransfer, 
+        fundTransfer, 
+        generateCustomerTransactionId,
+        isWiseConfigured,
+        WiseApiError 
+      } = await import('./wise');
+
+      if (!isWiseConfigured()) {
+        return res.status(400).json({ error: 'Wise API not configured. Set WISE_API_TOKEN and WISE_PROFILE_ID.' });
+      }
+
+      const withdrawalId = parseInt(req.params.withdrawalId);
+      const { bankDetails, targetCurrency } = req.body;
+
+      // Get the withdrawal
+      const allWithdrawals = await storage.getAllWithdrawals();
+      const withdrawal = allWithdrawals.find(w => w.id === withdrawalId);
+      
+      if (!withdrawal) {
+        return res.status(404).json({ error: 'Withdrawal not found' });
+      }
+
+      if (!['pending', 'approved'].includes(withdrawal.status)) {
+        return res.status(400).json({ error: `Cannot process withdrawal with status: ${withdrawal.status}` });
+      }
+
+      if (!bankDetails) {
+        return res.status(400).json({ error: 'Bank details required' });
+      }
+
+      const currency = targetCurrency || 'USD';
+
+      try {
+        // Step 1: Create a quote
+        const quote = await createQuote('USD', currency, withdrawal.usdAmount);
+        
+        // Update withdrawal with quote info
+        await storage.updateWithdrawal(withdrawalId, {
+          status: 'processing',
+          wiseQuoteId: quote.id,
+          targetCurrency: currency,
+          targetAmount: quote.targetAmount,
+          wiseFee: quote.fee,
+          wiseStatus: 'quote_created',
+        });
+
+        // Step 2: Create recipient account
+        const recipient = await createRecipient(bankDetails);
+        
+        // Update withdrawal with recipient info
+        await storage.updateWithdrawal(withdrawalId, {
+          wiseRecipientId: recipient.id,
+          wiseStatus: 'recipient_created',
+        });
+
+        // Step 3: Create transfer
+        const customerTransactionId = generateCustomerTransactionId(withdrawalId);
+        const transfer = await createTransfer(
+          quote.id,
+          recipient.id,
+          `VaultBanks Withdrawal #${withdrawalId}`,
+          customerTransactionId
+        );
+
+        // Update withdrawal with transfer info
+        await storage.updateWithdrawal(withdrawalId, {
+          wiseTransferId: transfer.id.toString(),
+          wiseStatus: transfer.status,
+        });
+
+        // Step 4: Fund the transfer from Wise balance
+        const fundResult = await fundTransfer(transfer.id);
+
+        // Update final status
+        const finalWithdrawal = await storage.updateWithdrawal(withdrawalId, {
+          status: 'wise_pending',
+          wiseStatus: 'funded',
+          processedAt: new Date(),
+        });
+
+        res.json({
+          success: true,
+          withdrawal: finalWithdrawal,
+          wise: {
+            quoteId: quote.id,
+            recipientId: recipient.id,
+            transferId: transfer.id,
+            status: transfer.status,
+            fee: quote.fee,
+            targetAmount: quote.targetAmount,
+            rate: quote.rate,
+          },
+        });
+      } catch (err) {
+        const error = err as WiseApiError;
+        console.error('Wise API error:', error);
+        
+        // Update withdrawal with error
+        await storage.updateWithdrawal(withdrawalId, {
+          status: 'wise_failed',
+          wiseError: error.message,
+          wiseStatus: 'error',
+        });
+
+        res.status(error.status || 500).json({ 
+          error: error.message,
+          code: error.code,
+        });
+      }
+    } catch (error) {
+      console.error('Error processing Wise withdrawal:', error);
+      res.status(500).json({ error: 'Failed to process Wise withdrawal' });
+    }
+  });
+
+  // Check Wise transfer status (admin)
+  app.get('/api/admin/wise/transfer/:transferId', authenticateUser, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { getTransferStatus, isWiseConfigured } = await import('./wise');
+      
+      if (!isWiseConfigured()) {
+        return res.status(400).json({ error: 'Wise API not configured' });
+      }
+
+      const transferId = parseInt(req.params.transferId);
+      const transfer = await getTransferStatus(transferId);
+      
+      res.json(transfer);
+    } catch (error) {
+      console.error('Error getting transfer status:', error);
+      res.status(500).json({ error: 'Failed to get transfer status' });
+    }
+  });
+
+  // Sync withdrawal status from Wise (admin)
+  app.post('/api/admin/wise/sync/:withdrawalId', authenticateUser, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { getTransferStatus, isWiseConfigured } = await import('./wise');
+      
+      if (!isWiseConfigured()) {
+        return res.status(400).json({ error: 'Wise API not configured' });
+      }
+
+      const withdrawalId = parseInt(req.params.withdrawalId);
+      
+      // Get the withdrawal
+      const allWithdrawals = await storage.getAllWithdrawals();
+      const withdrawal = allWithdrawals.find(w => w.id === withdrawalId);
+      
+      if (!withdrawal) {
+        return res.status(404).json({ error: 'Withdrawal not found' });
+      }
+
+      if (!withdrawal.wiseTransferId) {
+        return res.status(400).json({ error: 'No Wise transfer associated with this withdrawal' });
+      }
+
+      const transfer = await getTransferStatus(parseInt(withdrawal.wiseTransferId));
+      
+      // Map Wise status to our status
+      let newStatus = withdrawal.status;
+      if (transfer.status === 'outgoing_payment_sent') {
+        newStatus = 'completed';
+      } else if (transfer.status === 'cancelled') {
+        newStatus = 'wise_failed';
+      } else if (['funds_converted', 'processing'].includes(transfer.status)) {
+        newStatus = 'wise_pending';
+      }
+
+      const updated = await storage.updateWithdrawal(withdrawalId, {
+        wiseStatus: transfer.status,
+        status: newStatus,
+        processedAt: newStatus === 'completed' ? new Date() : withdrawal.processedAt,
+      });
+
+      res.json({
+        success: true,
+        withdrawal: updated,
+        wiseStatus: transfer.status,
+      });
+    } catch (error) {
+      console.error('Error syncing withdrawal status:', error);
+      res.status(500).json({ error: 'Failed to sync withdrawal status' });
+    }
+  });
+
+  // Cancel Wise transfer (admin)
+  app.post('/api/admin/wise/cancel/:withdrawalId', authenticateUser, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { cancelTransfer, isWiseConfigured } = await import('./wise');
+      
+      if (!isWiseConfigured()) {
+        return res.status(400).json({ error: 'Wise API not configured' });
+      }
+
+      const withdrawalId = parseInt(req.params.withdrawalId);
+      
+      // Get the withdrawal
+      const allWithdrawals = await storage.getAllWithdrawals();
+      const withdrawal = allWithdrawals.find(w => w.id === withdrawalId);
+      
+      if (!withdrawal) {
+        return res.status(404).json({ error: 'Withdrawal not found' });
+      }
+
+      if (!withdrawal.wiseTransferId) {
+        return res.status(400).json({ error: 'No Wise transfer associated with this withdrawal' });
+      }
+
+      await cancelTransfer(parseInt(withdrawal.wiseTransferId));
+      
+      // Update withdrawal status and refund points atomically
+      await storage.updateWithdrawal(withdrawalId, {
+        wiseStatus: 'cancelled',
+        adminNotes: (withdrawal.adminNotes || '') + '\nWise transfer cancelled by admin.',
+      });
+      
+      const refundResult = await storage.refundWithdrawalPoints(withdrawalId);
+      
+      const updated = await storage.getWithdrawalById(withdrawalId);
+
+      res.json({
+        success: true,
+        withdrawal: updated,
+        pointsRefunded: withdrawal.pointsAmount,
+        refundMessage: refundResult.message,
+      });
+    } catch (error) {
+      console.error('Error cancelling Wise transfer:', error);
+      res.status(500).json({ error: 'Failed to cancel Wise transfer' });
+    }
+  });
+
+  // Batch sync all pending Wise withdrawals (admin)
+  app.post('/api/admin/wise/sync-all', authenticateUser, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { getTransferStatus, isWiseConfigured } = await import('./wise');
+      
+      if (!isWiseConfigured()) {
+        return res.status(400).json({ error: 'Wise API not configured' });
+      }
+
+      // Get all withdrawals with wise_pending status
+      const allWithdrawals = await storage.getAllWithdrawals();
+      const pendingWiseWithdrawals = allWithdrawals.filter(
+        w => w.status === 'wise_pending' && w.wiseTransferId
+      );
+
+      const results = [];
+      for (const withdrawal of pendingWiseWithdrawals) {
+        try {
+          const transfer = await getTransferStatus(parseInt(withdrawal.wiseTransferId!));
+          
+          let newStatus = withdrawal.status;
+          if (transfer.status === 'outgoing_payment_sent') {
+            newStatus = 'completed';
+          } else if (transfer.status === 'cancelled') {
+            newStatus = 'wise_failed';
+          }
+
+          if (newStatus !== withdrawal.status) {
+            await storage.updateWithdrawal(withdrawal.id, {
+              wiseStatus: transfer.status,
+              status: newStatus,
+              processedAt: newStatus === 'completed' ? new Date() : withdrawal.processedAt,
+            });
+          }
+
+          results.push({
+            withdrawalId: withdrawal.id,
+            oldStatus: withdrawal.status,
+            newStatus,
+            wiseStatus: transfer.status,
+          });
+        } catch (err) {
+          results.push({
+            withdrawalId: withdrawal.id,
+            error: (err as Error).message,
+          });
+        }
+      }
+
+      res.json({
+        success: true,
+        processed: results.length,
+        results,
+      });
+    } catch (error) {
+      console.error('Error syncing Wise withdrawals:', error);
+      res.status(500).json({ error: 'Failed to sync Wise withdrawals' });
+    }
+  });
+
+  // Get account requirements for a currency (admin)
+  app.get('/api/admin/wise/requirements/:currency', authenticateUser, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { createQuote, getAccountRequirements, isWiseConfigured } = await import('./wise');
+      
+      if (!isWiseConfigured()) {
+        return res.status(400).json({ error: 'Wise API not configured' });
+      }
+
+      const { currency } = req.params;
+      const amount = parseFloat(req.query.amount as string) || 10;
+
+      // Create a temporary quote to get requirements
+      const quote = await createQuote('USD', currency.toUpperCase(), amount);
+      const requirements = await getAccountRequirements(quote.id);
+
+      res.json({
+        currency: currency.toUpperCase(),
+        requirements,
+      });
+    } catch (error) {
+      console.error('Error getting account requirements:', error);
+      res.status(500).json({ error: 'Failed to get account requirements' });
+    }
+  });
+
+  // Wise webhook for transfer status updates
+  app.post('/api/webhooks/wise', async (req: Request, res: Response) => {
+    try {
+      const { event_type, data } = req.body;
+
+      if (event_type === 'transfers#state-change') {
+        const transferId = data?.resource?.id?.toString();
+        const newStatus = data?.current_state;
+
+        if (transferId) {
+          // Find withdrawal by Wise transfer ID
+          const allWithdrawals = await storage.getAllWithdrawals();
+          const withdrawal = allWithdrawals.find(w => w.wiseTransferId === transferId);
+
+          if (withdrawal) {
+            let newWithdrawalStatus = withdrawal.status;
+            if (newStatus === 'outgoing_payment_sent') {
+              newWithdrawalStatus = 'completed';
+            } else if (newStatus === 'cancelled') {
+              newWithdrawalStatus = 'wise_failed';
+            }
+
+            await storage.updateWithdrawal(withdrawal.id, {
+              wiseStatus: newStatus,
+              status: newWithdrawalStatus,
+              processedAt: newWithdrawalStatus === 'completed' ? new Date() : withdrawal.processedAt,
+            });
+
+            console.log(`Wise webhook: Updated withdrawal ${withdrawal.id} to ${newWithdrawalStatus}`);
+          }
+        }
+      }
+
+      res.json({ received: true });
+    } catch (error) {
+      console.error('Error processing Wise webhook:', error);
+      res.status(500).json({ error: 'Failed to process webhook' });
     }
   });
 
