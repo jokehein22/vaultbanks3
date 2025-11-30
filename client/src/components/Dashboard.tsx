@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import type { UserProfile } from "@shared/schema";
 import { formatDistanceToNow } from "date-fns";
+import vaultBanksLogo from "@assets/generated_images/vaultbanks_fintech_app_logo.png";
 
 interface DashboardProps {
   user: UserProfile | null;
@@ -67,6 +68,19 @@ export function Dashboard({ user, isLoading }: DashboardProps) {
 
   return (
     <div className="space-y-4">
+      {/* App Header with Logo */}
+      <div className="flex items-center justify-center gap-3 py-2">
+        <img 
+          src={vaultBanksLogo} 
+          alt="VaultBanks Logo" 
+          className="w-10 h-10 rounded-lg"
+          data-testid="img-logo"
+        />
+        <h1 className="text-xl font-bold bg-gradient-to-r from-yellow-400 to-green-400 bg-clip-text text-transparent">
+          VaultBanks
+        </h1>
+      </div>
+
       {/* Main Balance Card */}
       <Card className="relative overflow-hidden p-6 vault-glow border-primary/20">
         {/* Background gradient decoration */}
