@@ -36,10 +36,13 @@ import {
   Gift,
   BarChart3,
   Settings,
-  ArrowLeft
+  ArrowLeft,
+  Network,
+  Copy,
+  Check
 } from "lucide-react";
 import { Link } from "wouter";
-import type { User, Withdrawal, Offer, Lead } from "@shared/schema";
+import type { User, Withdrawal, Offer, Lead, CpaNetwork } from "@shared/schema";
 
 interface AnalyticsData {
   totalUsers: number;
@@ -244,6 +247,110 @@ function OfferRow({ offer, onUpdate, onDelete }: {
   );
 }
 
+function NetworkRow({ network, onUpdate }: { 
+  network: CpaNetwork; 
+  onUpdate: (id: number, data: Partial<CpaNetwork>) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(network.name);
+  const [postbackSecret, setPostbackSecret] = useState(network.postbackSecret || '');
+  const [basePayoutMultiplier, setBasePayoutMultiplier] = useState(network.basePayoutMultiplier);
+  const [isActive, setIsActive] = useState(network.isActive);
+  const [copied, setCopied] = useState(false);
+
+  const handleSave = () => {
+    onUpdate(network.id, { name, postbackSecret, basePayoutMultiplier, isActive });
+    setEditing(false);
+  };
+
+  const postbackUrl = `${window.location.origin}/api/postback?click_id={click_id}&payout={payout}&network_id=${network.code}${network.postbackSecret ? `&secret=${network.postbackSecret}` : ''}`;
+
+  const copyPostbackUrl = async () => {
+    await navigator.clipboard.writeText(postbackUrl);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  return (
+    <div className="flex flex-col gap-2 p-3 border-b last:border-0" data-testid={`network-row-${network.id}`}>
+      <div className="flex items-center justify-between">
+        <div className="space-y-1 flex-1">
+          <div className="flex items-center gap-2">
+            <span className="font-medium">{network.name}</span>
+            <Badge variant={network.isActive ? "default" : "secondary"}>
+              {network.isActive ? 'Active' : 'Inactive'}
+            </Badge>
+            <Badge variant="outline">{network.basePayoutMultiplier}x</Badge>
+          </div>
+          <p className="text-xs text-muted-foreground font-mono">{network.code}</p>
+        </div>
+        <div className="flex gap-2">
+          <Dialog open={editing} onOpenChange={setEditing}>
+            <DialogTrigger asChild>
+              <Button variant="outline" size="sm" data-testid={`button-edit-network-${network.id}`}>Edit</Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Edit Network: {network.code}</DialogTitle>
+              </DialogHeader>
+              <div className="space-y-4 py-4">
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Display Name</label>
+                  <Input value={name} onChange={(e) => setName(e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Postback Secret</label>
+                  <Input 
+                    value={postbackSecret} 
+                    onChange={(e) => setPostbackSecret(e.target.value)} 
+                    placeholder="Leave empty to disable"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Payout Multiplier</label>
+                  <Input 
+                    type="number" 
+                    step="0.1"
+                    value={basePayoutMultiplier} 
+                    onChange={(e) => setBasePayoutMultiplier(parseFloat(e.target.value) || 1.0)} 
+                  />
+                </div>
+                <div className="flex items-center gap-2">
+                  <input 
+                    type="checkbox" 
+                    checked={isActive} 
+                    onChange={(e) => setIsActive(e.target.checked)}
+                    id={`isActive-${network.id}`}
+                  />
+                  <label htmlFor={`isActive-${network.id}`} className="text-sm">Active</label>
+                </div>
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setEditing(false)}>Cancel</Button>
+                <Button onClick={handleSave}>Save</Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </div>
+      </div>
+      <div className="bg-muted/50 rounded p-2 flex items-center gap-2">
+        <code className="text-xs flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-muted-foreground">
+          {postbackUrl}
+        </code>
+        <Button 
+          variant="ghost" 
+          size="icon" 
+          className="h-6 w-6 shrink-0"
+          onClick={copyPostbackUrl}
+          data-testid={`button-copy-postback-${network.id}`}
+        >
+          {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export default function Admin() {
   const { toast } = useToast();
   const [newOfferOpen, setNewOfferOpen] = useState(false);
@@ -263,6 +370,19 @@ export default function Admin() {
 
   const { data: users = [], isLoading: usersLoading } = useQuery<User[]>({
     queryKey: ['/api/admin/users'],
+  });
+
+  const { data: networks = [], isLoading: networksLoading } = useQuery<CpaNetwork[]>({
+    queryKey: ['/api/admin/networks'],
+  });
+
+  const [newNetworkOpen, setNewNetworkOpen] = useState(false);
+  const [newNetwork, setNewNetwork] = useState({ 
+    code: '', 
+    name: '', 
+    postbackSecret: '', 
+    basePayoutMultiplier: 1.0,
+    isActive: true 
   });
 
   const updateWithdrawalMutation = useMutation({
@@ -320,6 +440,34 @@ export default function Admin() {
     },
   });
 
+  const createNetworkMutation = useMutation({
+    mutationFn: async (data: typeof newNetwork) => {
+      return apiRequest('POST', '/api/admin/networks', data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/networks'] });
+      setNewNetworkOpen(false);
+      setNewNetwork({ code: '', name: '', postbackSecret: '', basePayoutMultiplier: 1.0, isActive: true });
+      toast({ title: "Network created" });
+    },
+    onError: () => {
+      toast({ title: "Failed to create network", variant: "destructive" });
+    },
+  });
+
+  const updateNetworkMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: Partial<CpaNetwork> }) => {
+      return apiRequest('PATCH', `/api/admin/networks/${id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/networks'] });
+      toast({ title: "Network updated" });
+    },
+    onError: () => {
+      toast({ title: "Failed to update network", variant: "destructive" });
+    },
+  });
+
   const pendingWithdrawals = withdrawals.filter(w => w.status === 'pending');
 
   return (
@@ -340,7 +488,7 @@ export default function Admin() {
 
       <main className="container px-4 py-6 max-w-4xl mx-auto">
         <Tabs defaultValue="dashboard" className="space-y-6">
-          <TabsList className="grid grid-cols-4 w-full">
+          <TabsList className="grid grid-cols-5 w-full">
             <TabsTrigger value="dashboard" data-testid="tab-dashboard">
               <BarChart3 className="h-4 w-4 mr-2" />
               <span className="hidden sm:inline">Dashboard</span>
@@ -357,6 +505,10 @@ export default function Admin() {
             <TabsTrigger value="offers" data-testid="tab-offers">
               <Gift className="h-4 w-4 mr-2" />
               <span className="hidden sm:inline">Offers</span>
+            </TabsTrigger>
+            <TabsTrigger value="networks" data-testid="tab-networks">
+              <Network className="h-4 w-4 mr-2" />
+              <span className="hidden sm:inline">Networks</span>
             </TabsTrigger>
             <TabsTrigger value="users" data-testid="tab-users">
               <Users className="h-4 w-4 mr-2" />
@@ -583,6 +735,109 @@ export default function Admin() {
                         offer={offer}
                         onUpdate={(id, data) => updateOfferMutation.mutate({ id, data })}
                         onDelete={(id) => deleteOfferMutation.mutate(id)}
+                      />
+                    ))
+                  )}
+                </ScrollArea>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="networks" className="space-y-4">
+            <div className="flex justify-end">
+              <Dialog open={newNetworkOpen} onOpenChange={setNewNetworkOpen}>
+                <DialogTrigger asChild>
+                  <Button data-testid="button-new-network">
+                    <Network className="h-4 w-4 mr-2" />
+                    New Network
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Add CPA Network</DialogTitle>
+                    <DialogDescription>
+                      Configure a new CPA network for postback integration.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-4 py-4">
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium">Network Code</label>
+                      <Input 
+                        value={newNetwork.code} 
+                        onChange={(e) => setNewNetwork(prev => ({ ...prev, code: e.target.value }))}
+                        placeholder="e.g., cpalead, ogads"
+                        data-testid="input-network-code"
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        Used in postback URL as network_id parameter
+                      </p>
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium">Display Name</label>
+                      <Input 
+                        value={newNetwork.name} 
+                        onChange={(e) => setNewNetwork(prev => ({ ...prev, name: e.target.value }))}
+                        placeholder="e.g., CPALead, OGAds"
+                        data-testid="input-network-name"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium">Postback Secret (Optional)</label>
+                      <Input 
+                        value={newNetwork.postbackSecret} 
+                        onChange={(e) => setNewNetwork(prev => ({ ...prev, postbackSecret: e.target.value }))}
+                        placeholder="Secret for validation"
+                        data-testid="input-network-secret"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium">Payout Multiplier</label>
+                      <Input 
+                        type="number" 
+                        step="0.1"
+                        value={newNetwork.basePayoutMultiplier} 
+                        onChange={(e) => setNewNetwork(prev => ({ ...prev, basePayoutMultiplier: parseFloat(e.target.value) || 1.0 }))}
+                        placeholder="1.0"
+                        data-testid="input-network-multiplier"
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        1.0 = 100% payout, 0.8 = 80% payout, 1.2 = 120% bonus
+                      </p>
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setNewNetworkOpen(false)}>Cancel</Button>
+                    <Button 
+                      onClick={() => createNetworkMutation.mutate(newNetwork)}
+                      disabled={!newNetwork.code || !newNetwork.name}
+                      data-testid="button-create-network"
+                    >
+                      Create
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </div>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>CPA Networks ({networks.length})</CardTitle>
+                <CardDescription>
+                  Manage your CPA network integrations and postback URLs
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="p-0">
+                <ScrollArea className="h-96">
+                  {networksLoading ? (
+                    <p className="p-4 text-center text-muted-foreground">Loading...</p>
+                  ) : networks.length === 0 ? (
+                    <p className="p-4 text-center text-muted-foreground">No networks configured yet</p>
+                  ) : (
+                    networks.map(network => (
+                      <NetworkRow 
+                        key={network.id}
+                        network={network}
+                        onUpdate={(id, data) => updateNetworkMutation.mutate({ id, data })}
                       />
                     ))
                   )}

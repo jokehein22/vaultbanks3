@@ -21,6 +21,7 @@ import {
   REFERRAL_BONUS_PERCENT,
   REFERRAL_SIGNUP_BONUS,
   type UserProfile,
+  type CpaNetwork,
 } from "@shared/schema";
 
 // Get IP address from request
@@ -229,14 +230,34 @@ export async function registerRoutes(
 
   app.post('/api/postback', async (req: Request, res: Response) => {
     try {
-      const { click_id, payout, countryCode, status } = req.query as Record<string, string>;
+      const { click_id, payout, countryCode, status, network_id } = req.query as Record<string, string>;
       const postbackSecret = req.query.secret || req.headers['x-postback-secret'];
 
-      // Verify postback secret (optional security)
-      const expectedSecret = process.env.POSTBACK_SECRET;
-      if (expectedSecret && postbackSecret !== expectedSecret) {
-        console.warn('Invalid postback secret');
-        // Don't reject - some networks don't support secrets
+      // If network_id is provided, verify against network-specific secret
+      let network: CpaNetwork | undefined;
+      if (network_id) {
+        network = await storage.getCpaNetworkByCode(network_id);
+        
+        // Reject if network not found or inactive
+        if (!network) {
+          return res.status(400).json({ error: `Unknown network: ${network_id}` });
+        }
+        if (!network.isActive) {
+          return res.status(400).json({ error: `Network ${network_id} is inactive` });
+        }
+        
+        // Verify secret if configured
+        if (network.postbackSecret && postbackSecret !== network.postbackSecret) {
+          console.warn(`Invalid postback secret for network ${network_id}`);
+          return res.status(403).json({ error: 'Invalid postback secret' });
+        }
+      } else {
+        // Fallback: Verify against global postback secret (optional security)
+        const expectedSecret = process.env.POSTBACK_SECRET;
+        if (expectedSecret && postbackSecret !== expectedSecret) {
+          console.warn('Invalid postback secret');
+          // Don't reject legacy postbacks without network_id - maintain backward compatibility
+        }
       }
 
       if (!click_id) {
@@ -247,6 +268,26 @@ export async function registerRoutes(
       const click = await storage.getClickByClickId(click_id);
       if (!click) {
         return res.status(404).json({ error: 'Click not found' });
+      }
+
+      // If network_id was provided, verify the offer belongs to this network or has no network assigned
+      if (network && click.offerId) {
+        const offer = await storage.getOfferById(click.offerId);
+        if (offer) {
+          if (offer.networkId !== null && offer.networkId !== network.id) {
+            // Offer is assigned to a different network - reject
+            return res.status(400).json({ 
+              error: 'Network mismatch: offer belongs to a different network',
+              expectedNetwork: network.code 
+            });
+          }
+          // If offer has no network assigned (legacy offer), don't apply network multiplier
+          // to prevent abuse - only offers explicitly assigned to the network get multiplier
+          if (offer.networkId === null) {
+            console.warn(`Postback from ${network.code} for unassigned offer ${offer.id} - multiplier not applied`);
+            network = undefined; // Clear network to skip multiplier
+          }
+        }
       }
 
       // Check if this click was already converted (atomic duplicate prevention)
@@ -295,13 +336,19 @@ export async function registerRoutes(
         pointsAwarded = Math.floor(payoutUsd / baseRate);
       }
 
+      // Apply network-specific payout multiplier if available
+      if (network && network.basePayoutMultiplier !== 1.0) {
+        pointsAwarded = Math.floor(pointsAwarded * network.basePayoutMultiplier);
+      }
+
       const usdEstimate = pointsToUsd(pointsAwarded, userCountry);
 
-      // Create lead record
+      // Create lead record with network tracking
       const today = new Date().toISOString().split('T')[0];
       await storage.createLead({
         userId: user.id,
         offerId: click.offerId,
+        networkId: network?.id || null,
         clickId: click_id,
         countryCode: userCountry,
         pointsAwarded,
@@ -775,6 +822,145 @@ export async function registerRoutes(
     } catch (error) {
       console.error('Error making user admin:', error);
       res.status(500).json({ error: 'Failed to make user admin' });
+    }
+  });
+
+  // ==================== CPA Networks Admin ====================
+
+  // Get all CPA networks
+  app.get('/api/admin/networks', authenticateUser, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const networks = await storage.getCpaNetworks();
+      res.json(networks);
+    } catch (error) {
+      console.error('Error fetching networks:', error);
+      res.status(500).json({ error: 'Failed to fetch networks' });
+    }
+  });
+
+  // Create new CPA network
+  app.post('/api/admin/networks', authenticateUser, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { code, name, postbackSecret, basePayoutMultiplier, isActive } = req.body;
+
+      if (!code || !name) {
+        return res.status(400).json({ error: 'Code and name are required' });
+      }
+
+      // Check if code already exists
+      const existing = await storage.getCpaNetworkByCode(code);
+      if (existing) {
+        return res.status(400).json({ error: 'Network code already exists' });
+      }
+
+      const network = await storage.createCpaNetwork({
+        code,
+        name,
+        postbackSecret: postbackSecret || null,
+        basePayoutMultiplier: basePayoutMultiplier || 1.0,
+        isActive: isActive !== false,
+      });
+
+      res.status(201).json(network);
+    } catch (error) {
+      console.error('Error creating network:', error);
+      res.status(500).json({ error: 'Failed to create network' });
+    }
+  });
+
+  // Update CPA network
+  app.patch('/api/admin/networks/:id', authenticateUser, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { id } = req.params;
+      const { code, name, postbackSecret, basePayoutMultiplier, isActive } = req.body;
+
+      const updateData: Partial<CpaNetwork> = {};
+      if (code !== undefined) updateData.code = code;
+      if (name !== undefined) updateData.name = name;
+      if (postbackSecret !== undefined) updateData.postbackSecret = postbackSecret;
+      if (basePayoutMultiplier !== undefined) updateData.basePayoutMultiplier = basePayoutMultiplier;
+      if (isActive !== undefined) updateData.isActive = isActive;
+
+      const updated = await storage.updateCpaNetwork(parseInt(id), updateData);
+      
+      if (!updated) {
+        return res.status(404).json({ error: 'Network not found' });
+      }
+
+      res.json(updated);
+    } catch (error) {
+      console.error('Error updating network:', error);
+      res.status(500).json({ error: 'Failed to update network' });
+    }
+  });
+
+  // Get network-specific postback URL helper
+  app.get('/api/admin/networks/:id/postback-url', authenticateUser, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { id } = req.params;
+      const networks = await storage.getCpaNetworks();
+      const network = networks.find(n => n.id === parseInt(id));
+      
+      if (!network) {
+        return res.status(404).json({ error: 'Network not found' });
+      }
+
+      // Build the postback URL template
+      const baseUrl = `${req.protocol}://${req.get('host')}`;
+      const postbackUrl = `${baseUrl}/api/postback?click_id={click_id}&payout={payout}&network_id=${network.code}${network.postbackSecret ? `&secret=${network.postbackSecret}` : ''}`;
+
+      res.json({
+        networkCode: network.code,
+        postbackUrl,
+        placeholders: {
+          click_id: 'Required - the click tracking ID',
+          payout: 'Optional - payout amount in USD',
+          countryCode: 'Optional - 2-letter country code',
+          status: 'Optional - lead status (default: approved)',
+        },
+      });
+    } catch (error) {
+      console.error('Error generating postback URL:', error);
+      res.status(500).json({ error: 'Failed to generate postback URL' });
+    }
+  });
+
+  // Get leads analytics by network
+  app.get('/api/admin/networks/analytics', authenticateUser, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const leads = await storage.getAllLeads();
+      const networks = await storage.getCpaNetworks();
+      
+      // Group leads by network
+      const networkStats = new Map<number | null, { count: number; points: number; payout: number }>();
+      
+      for (const lead of leads) {
+        const key = lead.networkId;
+        const existing = networkStats.get(key) || { count: 0, points: 0, payout: 0 };
+        networkStats.set(key, {
+          count: existing.count + 1,
+          points: existing.points + lead.pointsAwarded,
+          payout: existing.payout + (lead.payoutUsd || 0),
+        });
+      }
+
+      // Format response
+      const analytics = Array.from(networkStats.entries()).map(([networkId, stats]) => {
+        const network = networks.find(n => n.id === networkId);
+        return {
+          networkId,
+          networkCode: network?.code || 'unknown',
+          networkName: network?.name || 'No Network / Legacy',
+          leadCount: stats.count,
+          totalPoints: stats.points,
+          totalPayout: stats.payout,
+        };
+      });
+
+      res.json(analytics);
+    } catch (error) {
+      console.error('Error fetching network analytics:', error);
+      res.status(500).json({ error: 'Failed to fetch network analytics' });
     }
   });
 

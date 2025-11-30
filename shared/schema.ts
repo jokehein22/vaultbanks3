@@ -68,6 +68,17 @@ export function usdToPoints(usd: number, countryCode: string): number {
 
 // ==================== DATABASE TABLES ====================
 
+// CPA Networks for multi-network support (defined first to be referenced by offers)
+export const cpaNetworks = pgTable("cpa_networks", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  code: text("code").notNull().unique(), // e.g., 'network1', 'cpalead', 'ogads'
+  name: text("name").notNull(),
+  postbackSecret: text("postback_secret"),
+  basePayoutMultiplier: real("base_payout_multiplier").notNull().default(1.0),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 export const users = pgTable("users", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
   telegramId: text("telegram_id").notNull().unique(),
@@ -92,6 +103,7 @@ export const offers = pgTable("offers", {
   description: text("description"),
   lockerUrl: text("locker_url").notNull(),
   iconName: text("icon_name").notNull().default("gift"),
+  networkId: integer("network_id").references(() => cpaNetworks.id),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
@@ -108,6 +120,7 @@ export const leads = pgTable("leads", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
   userId: integer("user_id").notNull().references(() => users.id),
   offerId: integer("offer_id").references(() => offers.id),
+  networkId: integer("network_id").references(() => cpaNetworks.id),
   clickId: text("click_id").notNull(),
   countryCode: text("country_code"),
   pointsAwarded: integer("points_awarded").notNull(),
@@ -131,17 +144,6 @@ export const withdrawals = pgTable("withdrawals", {
   processedAt: timestamp("processed_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
-});
-
-// CPA Networks for multi-network support
-export const cpaNetworks = pgTable("cpa_networks", {
-  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
-  code: text("code").notNull().unique(), // e.g., 'network1', 'cpalead', 'ogads'
-  name: text("name").notNull(),
-  postbackSecret: text("postback_secret"),
-  basePayoutMultiplier: real("base_payout_multiplier").notNull().default(1.0),
-  isActive: boolean("is_active").notNull().default(true),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
 // Referrals tracking
