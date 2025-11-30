@@ -64,7 +64,8 @@ export function Dashboard({ user, isLoading }: DashboardProps) {
     );
   }
 
-  const usdValue = (user.pointsBalance / user.payoutRate.points) * user.payoutRate.usd;
+  // Use the pre-calculated USD value from the API
+  const usdValue = user.estimatedUsd;
 
   return (
     <div className="space-y-4">
@@ -131,7 +132,8 @@ export function Dashboard({ user, isLoading }: DashboardProps) {
             <StatItem
               icon={<Globe className="w-4 h-4" />}
               label="Region"
-              value={user.countryCode || 'N/A'}
+              value={user.countryCode || (user.isCountryDetected ? 'N/A' : 'Auto')}
+              subtitle={!user.isCountryDetected ? '(Default rate)' : undefined}
               testId="stat-country"
             />
             <StatItem
@@ -209,11 +211,13 @@ function StatItem({
   icon, 
   label, 
   value, 
+  subtitle,
   testId 
 }: { 
   icon: React.ReactNode; 
   label: string; 
   value: string;
+  subtitle?: string;
   testId: string;
 }) {
   return (
@@ -224,6 +228,9 @@ function StatItem({
       <div className="text-muted-foreground mb-1">{icon}</div>
       <span className="text-xs text-muted-foreground">{label}</span>
       <span className="text-sm font-semibold tabular-nums">{value}</span>
+      {subtitle && (
+        <span className="text-[10px] text-muted-foreground/70">{subtitle}</span>
+      )}
     </div>
   );
 }

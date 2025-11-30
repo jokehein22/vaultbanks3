@@ -64,7 +64,11 @@ VaultBanks is a Telegram Mini App (WebApp) that allows users to earn points by c
   - Server-side 30-second rate limiting between popup rewards
   - Daily limit of 40 popups per user
   - Unique ymid constraint to prevent replay attacks
-- **Geo Detection**: Uses Cloudflare headers, Telegram language_code mapping, or falls back to US tier
+- **Geo Detection**: Country detection with fallback tracking
+  - Priority: Cloudflare headers → Telegram language_code → Vercel/proxy headers → null (default TIER_3)
+  - API returns `isCountryDetected: boolean` and `estimatedUsd` to indicate detection status
+  - Users with undetected country get TIER_3 (lowest) payout rate
+  - Dashboard shows "Auto (Default rate)" when country wasn't detected
 - **Telegram Auth**: initData validation with HMAC-SHA256 (bypassed in dev mode)
 - **Wise Refund Protection**: Atomic transaction-based refund with SQL increment to prevent race conditions
 

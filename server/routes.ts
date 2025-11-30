@@ -34,13 +34,20 @@ function getClientIP(req: Request): string {
   return req.socket.remoteAddress || 'unknown';
 }
 
+// Country detection result type
+interface CountryDetectionResult {
+  countryCode: string;
+  isDetected: boolean; // true if actually detected, false if using default
+  source: 'cloudflare' | 'telegram' | 'proxy' | 'default';
+}
+
 // Country detection from various sources
 // Priority: Telegram language_code -> IP headers -> default
-function detectCountryCode(req: Request, telegramUser?: { language_code?: string }): string {
+function detectCountryCode(req: Request, telegramUser?: { language_code?: string }): CountryDetectionResult {
   // 1. Try to get country from Cloudflare headers (if behind Cloudflare)
   const cfCountry = req.headers['cf-ipcountry'] as string;
   if (cfCountry && cfCountry !== 'XX') {
-    return cfCountry.toUpperCase();
+    return { countryCode: cfCountry.toUpperCase(), isDetected: true, source: 'cloudflare' };
   }
 
   // 2. Try to infer from Telegram language_code
@@ -61,23 +68,24 @@ function detectCountryCode(req: Request, telegramUser?: { language_code?: string
     
     // Try exact match first, then just the language part
     if (langToCountry[langCode]) {
-      return langToCountry[langCode];
+      return { countryCode: langToCountry[langCode], isDetected: true, source: 'telegram' };
     }
     const baseLang = langCode.split('-')[0];
     if (langToCountry[baseLang]) {
-      return langToCountry[baseLang];
+      return { countryCode: langToCountry[baseLang], isDetected: true, source: 'telegram' };
     }
   }
 
   // 3. Try X-Forwarded-For geolocation headers (some proxies add these)
   const geoCountry = req.headers['x-vercel-ip-country'] || req.headers['x-country-code'];
   if (geoCountry) {
-    return (typeof geoCountry === 'string' ? geoCountry : geoCountry[0]).toUpperCase();
+    const code = (typeof geoCountry === 'string' ? geoCountry : geoCountry[0]).toUpperCase();
+    return { countryCode: code, isDetected: true, source: 'proxy' };
   }
 
-  // 4. Default to US (Tier 1) if nothing else works
-  // In production, integrate with MaxMind GeoLite2 or similar
-  return 'US';
+  // 4. Default to global base rate (Tier 3) if nothing else works
+  // Using Tier 3 as the conservative default for undetected countries
+  return { countryCode: 'DEFAULT', isDetected: false, source: 'default' };
 }
 
 // Middleware to validate Telegram user
@@ -92,11 +100,15 @@ async function authenticateUser(req: Request, res: Response, next: Function) {
     let user = await storage.getUserByTelegramId(mockTelegramId);
     
     if (!user) {
+      // Use the same detection logic as real users
+      const mockTelegramUser = { id: mockTelegramId, first_name: 'Dev User', language_code: undefined };
+      const detection = detectCountryCode(req, mockTelegramUser);
+      
       user = await storage.createUser({
         telegramId: mockTelegramId,
         firstName: 'Dev User',
         username: 'devuser',
-        countryCode: 'US',
+        countryCode: detection.isDetected ? detection.countryCode : null,
         pointsBalance: 500, // Start with some points for testing
         lifetimeLeads: 0,
         lastLeadTime: null,
@@ -121,13 +133,13 @@ async function authenticateUser(req: Request, res: Response, next: Function) {
   let user = await storage.getUserByTelegramId(String(telegramUser.id));
   
   if (!user) {
-    const countryCode = detectCountryCode(req, telegramUser);
+    const detection = detectCountryCode(req, telegramUser);
     
     user = await storage.createUser({
       telegramId: String(telegramUser.id),
       firstName: telegramUser.first_name,
       username: telegramUser.username || null,
-      countryCode,
+      countryCode: detection.isDetected ? detection.countryCode : null,
       pointsBalance: 0,
       lifetimeLeads: 0,
       lastLeadTime: null,
@@ -148,8 +160,18 @@ export async function registerRoutes(
   app.get('/api/me', authenticateUser, async (req: Request, res: Response) => {
     try {
       const user = (req as any).user;
-      const tier = getTierForCountry(user.countryCode || 'US');
-      const payoutRate = getPayoutRate(user.countryCode || 'US');
+      
+      // Determine if country was detected or using default
+      const isCountryDetected = user.countryCode !== null;
+      const effectiveCountry = user.countryCode || 'DEFAULT';
+      
+      // Get tier and payout rate based on effective country
+      // DEFAULT country falls to TIER_3
+      const tier = getTierForCountry(effectiveCountry);
+      const payoutRate = getPayoutRate(effectiveCountry);
+      
+      // Calculate estimated USD value
+      const estimatedUsd = (user.pointsBalance / payoutRate.points) * payoutRate.usd;
       
       const recentLeads = await storage.getLeadsByUserId(user.id, 5);
       const recentWithdrawals = await storage.getWithdrawalsByUserId(user.id, 5);
@@ -158,7 +180,9 @@ export async function registerRoutes(
         telegramId: user.telegramId,
         firstName: user.firstName,
         countryCode: user.countryCode,
+        isCountryDetected,
         pointsBalance: user.pointsBalance,
+        estimatedUsd,
         lifetimeLeads: user.lifetimeLeads,
         lastLeadTime: user.lastLeadTime?.toISOString() || null,
         tier,

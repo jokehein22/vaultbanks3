@@ -260,7 +260,9 @@ export interface UserProfile {
   telegramId: string;
   firstName: string;
   countryCode: string | null;
+  isCountryDetected: boolean;
   pointsBalance: number;
+  estimatedUsd: number;
   lifetimeLeads: number;
   lastLeadTime: string | null;
   tier: 'TIER_1' | 'TIER_2' | 'TIER_3';
