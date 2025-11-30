@@ -1,0 +1,311 @@
+You are an expert FULL-STACK developer and Telegram Mini App (WebApp) engineer.
+
+GOAL
+Build a FULL-STACK Telegram Mini App called **VaultBanks** using Replit.
+
+Users open VaultBanks *inside Telegram* as a Mini App (WebApp). They complete a multiple offers inside the wall offers (via a smart links and content lockers) multiple times and earn points, which convert to USD using a geo-based payout system. There is a 60-second cooldown per approved lead. Users can see their balance, history, and request withdrawals (backend-ready, but Wise integration is only simulated in this project).
+
+The result must be:
+- A complete Replit project (backend + frontend + database).
+- Runnable with a single `npm start` or equivalent.
+- Ready to connect to a real CPA network postback and a real payout backend later.
+
+--------------------------------------------------
+TECH STACK & PROJECT STRUCTURE
+--------------------------------------------------
+
+Use:
+- Backend: **Node.js** with **Express**.
+- Database: **SQLite** (or another simple file-based DB). Use an ORM or plain SQL – choose the simpler option that works reliably on Replit.
+- Frontend: **Single-page HTML + CSS + vanilla JavaScript** WebApp (no frameworks, no build tools).
+- Telegram: Follow the official **Telegram WebApp / Mini App docs** for client behavior and init data usage.
+
+Project structure (example):
+- `index.html`  → Telegram Mini App frontend (served by Express, or from `/public`).
+- `public/`     → static assets if needed (logo placeholder, CSS, JS if separated).
+- `server.js`   → Express server entry point (or `src/server.js` with proper scripts).
+- `db/` or `models/` → DB schema & data access logic.
+- `package.json`, `.replit`, etc. → configured so the app runs on Replit with one click.
+
+Configure:
+- A single HTTP server listening on the port Replit expects.
+- `npm start` script to run the app.
+
+--------------------------------------------------
+CORE APP CONCEPT — VAULTBANKS
+--------------------------------------------------
+
+APP IDEA
+- Telegram Mini App called **VaultBanks**.
+- Users open it inside Telegram via a bot’s WebApp button.
+- There is **multiple offers [10 offers] inside the wall offers** with a **smart link and content locker** (from a CPA network).
+- The smart link auto-detects user’s country by IP and shows the right offer same the content locker.
+- The same user can t complete the offer multiple times 
+- Leads are **validated ONLY via backend postback** from the network – front-end clicks alone must not credit points.
+
+--------------------------------------------------
+DATA MODEL (SUGGESTED)
+--------------------------------------------------
+
+Create a simple DB schema like this (you can adjust names, but keep these concepts):
+
+- `users` table:
+  - `id` (primary key)
+  - `telegram_id` (unique)
+  - `first_name`
+  - `country_code` (nullable, for geo payout)
+  - `points_balance` (integer)
+  - `lifetime_leads` (integer)
+  - `last_lead_time` (timestamp of last approved lead or NULL)
+  - `created_at`, `updated_at`
+
+- `leads` table:
+  - `id` (primary key)
+  - `user_id` (foreign key to users)
+  - `click_id`
+  - `country_code`
+  - `points_awarded`
+  - `usd_estimate_at_award`
+  - `created_at`
+
+- `withdrawals` table:
+  - `id` (primary key)
+  - `user_id` (foreign key)
+  - `points_amount`
+  - `usd_amount`
+  - `country_code`
+  - `bank_info_summary` (non-sensitive summary for UI)
+  - `status` (string: "pending", "processing", "paid", "rejected")
+  - `created_at`, `updated_at`
+
+- `clicks` table (optional but recommended):
+  - `id` (primary key)
+  - `user_id`
+  - `click_id`
+  - `created_at`
+
+You can simplify if needed, but there must be:
+- A persistent **user** record per Telegram user.
+- Storage for **leads** (approved completions).
+- Storage for **withdrawal requests**.
+
+--------------------------------------------------
+BACKEND FEATURES (MUST IMPLEMENT)
+--------------------------------------------------
+
+1) **Telegram WebApp / user bootstrap**
+
+Create an endpoint like `GET /api/me` that:
+- Receives Telegram’s `initData` (or a token) from the front-end.
+- Validates the Telegram init data server-side according to official Telegram Mini App guidelines:
+  - Verify hash using the bot token (from environment variable).
+  - Reject requests that fail validation.
+- If valid:
+  - Find or create the `users` row by `telegram_id`.
+  - Optionally detect and store `country_code` based on IP or later postback.
+  - Return:
+    - `telegram_id`, `first_name`
+    - `country_code`
+    - `points_balance`
+    - `lifetime_leads`
+    - `last_lead_time`
+    - `withdrawals` summary (last few entries)
+    - `leads` summary (last few entries)
+    - `payoutConfig` (see GEO logic below)
+This endpoint is what the front-end will call on first load to populate the UI.
+
+Place bot token in an environment variable such as `8540774049:AAGEBmVUtvy9rnVXy-aeDHe1ABL2AcPKgdw`. Do NOT hardcode it.
+
+2) **Offer click → click_id mapping**
+
+On the front-end, we will create a `currentClickId` when the user taps "Start Offer". On the backend:
+
+- Provide an endpoint like `POST /api/click` that:
+  - Accepts user identity (from validated Telegram data), generates and returns a `click_id`.
+  - Stores a record in a `clicks` table linking `user_id` ←→ `click_id` with timestamp.
+- The front-end uses that `click_id` to append to the smart link URL or the content locker as a query parameter (e.g. `...?click_id=XYZ`).
+- This `click_id` is what the CPA network will send back in the **postback**.
+
+3) **Postback endpoint**
+
+Create `POST /api/postback` or similar to handle CPA network postback:
+
+- Protected via a secret token (e.g. `https://681m2.bemobtrcks.com/postback?cid={clickId}&payout={payout}&stat}us={status` env var).
+- Accepts at least:
+  - `click_id`
+  - `payout` (optional numeric payout in USD or network units)
+  - `countryCode` (if provided by network)
+- Looks up the click by `click_id` and resolves the `user`.
+- Enforces cooldown:
+  - Fetch user’s `last_lead_time`.
+  - If less than 60 seconds since last approved lead → reject or ignore (no new points).
+- Uses **geo payout logic** (see section below) to:
+  - Determine how many points to give.
+  - Optionally record an effective USD value at time of award.
+- Updates:
+  - `users.points_balance`, `users.lifetime_leads`, `users.last_lead_time`.
+- Inserts a record into `leads` table.
+- Responds with a simple JSON: `{ success: true, pointsAdded, newBalance }`.
+
+4) **Withdraw logic**
+
+Create `POST /api/withdraw`:
+
+- Input from front-end:
+  - `pointsToWithdraw`
+  - `countryCode` (fallback to stored user country)
+  - `bankInfoSummary` (non-sensitive summary only)
+- Backend behavior:
+  - Validate the authenticated user (from Telegram init data).
+  - Check if user has **>= minimum points threshold** (e.g. 2000 points or configurable).
+  - Use geo payout config to calculate `usd_amount`.
+  - Deduct points from user balance if accepted.
+  - Create a record in `withdrawals` with `status = "pending"`.
+  - Return JSON:
+    - `status`: "pending"
+    - `pointsDeducted`, `usdAmount`, `newBalance`.
+
+Do NOT integrate real Wise API in this project. Instead:
+- Put clear `// TODO: Integrate Wise or other payout gateway here` comments.
+- Maybe create a dummy admin-only endpoint or a script that can change withdrawal statuses to “paid” or “rejected”.
+WITHDRAWALS (2000 POINTS = X USD, BANK ACCOUNT REQUIRED) depending on country
+
+5) **Withdrawals listing**
+
+Create `GET /api/withdrawals` that returns the user’s withdrawals history for UI:
+- Each entry: date, points, usdAmount, status.
+
+--------------------------------------------------
+GEO PAYOUT LOGIC (SERVER + CLIENT)
+--------------------------------------------------
+
+Implement a clean, extensible payout system on **both frontend and backend**, using the same mapping.
+
+Base idea:
+- 2000 points = X USD, depending on country.
+
+Use constants like:
+
+```js
+const GEO_PAYOUTS = {
+  Use 3 GEO tiers with different payout ratios:
+  - Tier 1: 2000 points = 20 USD (high value)
+  - Tier 2: 2000 points = 10 USD (medium value)
+  - Tier 3: 2000 points = 2.5 USD (low value)
+- Implement shared helpers used on BOTH backend and frontend.
+- Every country is mapped into one of the 3 tiers. Unknown countries fall back to Tier 3 by default.
+
+Create a shared module, e.g. geoPayoutConfig.js:
+
+```js
+// ------------- GEO GROUPS (TIERS) -------------
+
+export const GEO_TIERS = {
+  TIER_1: [
+    "US","CA","GB","UK","AU","NZ","DE","FR","NL","SE","NO","DK","FI","CH","AT","IE","BE","LU",
+    "SG","HK","AE" // optionally keep or adjust
+  ],
+  TIER_2: [
+    "IT","ES","PT","GR","CZ","PL","HU","RO","BG","HR","SI","SK","LT","LV","EE",
+    "IL","SA","QA","KW","BH","OM",
+    "JP","KR","TW",
+    "RU","UA","TR",
+    "BR","MX","AR","CL","CO","PE","UY","CR",
+    "ZA"
+  ],
+  TIER_3: [
+    // Rest of the world / lower-paying geos
+    "IN","PK","BD","PH","NG","KE","GH","TZ","UG","MA","DZ","TN","EG",
+    "TH","VN","MY","ID","LK","NP","MM","KH","LA",
+    "VE","EC","BO","PY","GT","HN","NI","DO","SV",
+    "IR","IQ","AF","YE","SD","SY","LY","ET","SN","CM","CI","ML","BF","NE",
+    // You can add more low-payout or uncategorized countries here as needed.
+
+};
+BACKEND – OFFERS WALL & POSTBACK RULES (IMPORTANT)
+
+Build a Node.js + Express + SQLite backend offers-wall system:
+
+Build a small Node.js + Express + SQLite backend for a Telegram mini app “VaultBanks”.
+Add:
+- tables: users(id, telegram_id, username, points_balance, last_lead_time), offers(id, code, title, locker_url), clicks(id, user_id, offer_id, click_id, created_at), leads(id, user_id, offer_id, click_id, payout_usd, points_awarded, status, created_at, created_day).
+- Seed EXACTLY 10 offers in offers with codes offer_1..offer_10 and placeholder locker_url values (I will replace URLs later).
+
+Integrate Monetag rewarded interstitial using my main zone ID.
+Use the global function show_123456 (3130840 is my real zone ID).
+When user taps "Watch Ad", call show_3130840({ ymid }) and, on .then, call POST /api/rewarded-ad and give +20 points.
+REWARDED POPUP (Monetag – +30 points per trigger)
+Integrate Monetag Rewarded Popup using my main zone ID (show_3130840). Use Telegram.WebApp.ready() before any ad calls.
+
+Frontend:
+- Add a button like "Visit & Earn".
+- On click, read Telegram user ID from Telegram.WebApp.initDataUnsafe and build a unique ymid, e.g. `${telegramUserId}-popup-${Date.now()}`.
+- Call: show_3130840({ type: "pop", ymid }).then(() => {
+    // Popup attempt completed → call POST /api/rewarded-popup with { ymid }
+  }).catch(() => {
+    // Show fallback / "popup failed" message
+  });
+- Ensure show_3130840({ type: "pop" }) is ALWAYS called inside a direct user action (button click).
+
+Backend:
+- Table: rewarded_popups(id, user_id, ymid, created_at).
+- Endpoint: POST /api/rewarded-popup
+  - Auth via Telegram (same validation as /api/me).
+  - Optional safety: enforce MAX_POPUPS_PER_DAY (e.g. 40) per user.
+  - Insert rewarded_popups row for this user + ymid if not already used.
+  - Add +30 to user.points_balance.
+  - Return JSON with updated points_balance.
+
+Rules:
+- Treat `.then()` as "popup attempt completed" (not guaranteed page view), but still grant the 30 points in this v1.
+- Always pass ymid so future backend/postback logic can link events to specific users or placements.
+
+IN-APP INTERSTITIAL (Monetag – passive background +20 pts)
+
+Use Monetag In-App Interstitial for silent, automatic ads (no Promise and no postbacks; it just runs in the background). Link it to a small periodic reward (session bonus), not to a direct “ad completed” event.
+
+Frontend:
+- After Telegram.WebApp.ready(), enable in-app mode with my main zone ID:
+  show_3130840({
+    type: "inApp",
+    inAppSettings: {
+      frequency: 3,     // max ads per session
+      capping: 0.5,     // session length in hours (~30 min)
+      interval: 60,     // seconds between ads
+      timeout: 10,      // delay before first ad
+      everyPage: false
+    }
+  });
+- Also start a JS timer (e.g. every 120 seconds of active session) that calls POST /api/inapp-reward once per period.
+
+Backend:
+- Table: inapp_rewards(id, user_id, created_at).
+- Endpoint: POST /api/inapp-reward
+  - Auth via Telegram (same as /api/me).
+  - Enforce limits, e.g.:
+    - MAX_INAPP_REWARDS_PER_DAY = 20 per user
+    - MIN_INTERVAL_BETWEEN_REWARDS_SEC = 60
+  - If user is eligible for a new reward:
+    - insert inapp_rewards row for this user
+    - add +20 to user.points_balance
+  - Return JSON with updated points_balance.
+
+Note:
+- In-App Interstitial has no reliable “completed” signal; treat the +20 points as a periodic background bonus while ads are active, with server-side caps to prevent abuse or over-rewarding.
+
+
+Endpoints:
+1) GET /api/offers → return all 10 offers (id, code, title, locker_url not required in response if you prefer).
+2) POST /api/start-offer { telegram_id, username, offer_id }:
+   - upsert user by telegram_id
+   - generate UUID click_id, save in clicks(user_id, offer_id, click_id)
+   - return { redirect_url: offer.locker_url + "?click_id=" + click_id }.
+3) GET /api/postback?click_id=&payout=&token= [my poste back;https://681m2.bemobtrcks.com/postback?cid={clickId}&payout={payout}&stat}us={status ]
+   - use env POSTBACK_SECRET; if token mismatch → 403
+   - find click → user + offer
+   - limits: MAX_DAILY_LEADS = 20 per user, MAX_PER_OFFER_PER_DAY = 2 per user+offer, COOLDOWN = 60s since user.last_lead_time
+   - if any limit fails → insert leads row with status="duplicate", points_awarded=0 and return 200
+   - else: convert payout to points (e.g. 100 pts per $1), insert leads row with status="approved", update user.points_balance and last_lead_time, return 200 "OK".
+
+Add comment in code for frontend UX:
+"Some offers reward only a limited number of times per day. For more points, complete NEW offers in the wall. Points are added only after validation by our partners."
