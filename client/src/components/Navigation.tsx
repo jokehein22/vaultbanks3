@@ -1,0 +1,69 @@
+import { Button } from "@/components/ui/button";
+import { 
+  Home, 
+  Gift, 
+  History, 
+  Wallet 
+} from "lucide-react";
+import { hapticFeedback } from "@/lib/telegram";
+
+export type TabType = 'home' | 'offers' | 'history' | 'withdraw';
+
+interface NavigationProps {
+  activeTab: TabType;
+  onTabChange: (tab: TabType) => void;
+}
+
+const NAV_ITEMS: Array<{ id: TabType; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+  { id: 'home', label: 'Home', icon: Home },
+  { id: 'offers', label: 'Offers', icon: Gift },
+  { id: 'history', label: 'History', icon: History },
+  { id: 'withdraw', label: 'Withdraw', icon: Wallet },
+];
+
+export function Navigation({ activeTab, onTabChange }: NavigationProps) {
+  const handleTabClick = (tab: TabType) => {
+    hapticFeedback('selection');
+    onTabChange(tab);
+  };
+
+  return (
+    <nav className="fixed bottom-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-lg border-t border-border safe-bottom">
+      <div className="flex items-center justify-around h-16 max-w-lg mx-auto px-2">
+        {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+          const isActive = activeTab === id;
+          return (
+            <Button
+              key={id}
+              variant="ghost"
+              className={`
+                flex flex-col items-center justify-center gap-1 h-14 flex-1 rounded-xl
+                transition-all duration-200
+                ${isActive 
+                  ? 'text-primary bg-primary/10' 
+                  : 'text-muted-foreground hover:text-foreground'
+                }
+              `}
+              onClick={() => handleTabClick(id)}
+              data-testid={`nav-${id}`}
+            >
+              <Icon 
+                className={`w-5 h-5 transition-transform duration-200 ${
+                  isActive ? 'scale-110' : ''
+                }`} 
+              />
+              <span className={`text-xs font-medium ${isActive ? 'text-primary' : ''}`}>
+                {label}
+              </span>
+              {isActive && (
+                <div className="absolute bottom-1 w-1 h-1 rounded-full bg-primary" />
+              )}
+            </Button>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}
+
+export default Navigation;
