@@ -91,6 +91,8 @@ export interface IStorage {
   createReferral(referral: InsertReferral): Promise<Referral>;
   getReferralsByReferrerId(referrerId: number): Promise<Referral[]>;
   updateReferralBonus(id: number, bonusPoints: number): Promise<Referral | undefined>;
+  getReferralByRefereeId(refereeId: number): Promise<Referral | undefined>;
+  addReferralBonusPoints(referralId: number, additionalPoints: number): Promise<Referral | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -418,6 +420,27 @@ export class DatabaseStorage implements IStorage {
       .update(referrals)
       .set({ bonusPoints })
       .where(eq(referrals.id, id))
+      .returning();
+    return updatedReferral;
+  }
+
+  async getReferralByRefereeId(refereeId: number): Promise<Referral | undefined> {
+    const [referral] = await db.select().from(referrals).where(eq(referrals.refereeId, refereeId));
+    return referral;
+  }
+
+  async addReferralBonusPoints(referralId: number, additionalPoints: number): Promise<Referral | undefined> {
+    const [referral] = await db
+      .select()
+      .from(referrals)
+      .where(eq(referrals.id, referralId));
+    
+    if (!referral) return undefined;
+    
+    const [updatedReferral] = await db
+      .update(referrals)
+      .set({ bonusPoints: referral.bonusPoints + additionalPoints })
+      .where(eq(referrals.id, referralId))
       .returning();
     return updatedReferral;
   }

@@ -39,6 +39,10 @@ export const MIN_INAPP_REWARD_INTERVAL_SEC = 60;
 export const POPUP_REWARD_POINTS = 30;
 export const INAPP_REWARD_POINTS = 20;
 
+// Referral system configuration
+export const REFERRAL_BONUS_PERCENT = 10; // Referrer gets 10% of referee's lead earnings
+export const REFERRAL_SIGNUP_BONUS = 100; // Bonus points for both referrer and referee on signup
+
 // Helper functions for geo payout
 export function getTierForCountry(countryCode: string): 'TIER_1' | 'TIER_2' | 'TIER_3' {
   const code = countryCode?.toUpperCase() || '';

@@ -18,6 +18,8 @@ import {
   MIN_INAPP_REWARD_INTERVAL_SEC,
   POPUP_REWARD_POINTS,
   INAPP_REWARD_POINTS,
+  REFERRAL_BONUS_PERCENT,
+  REFERRAL_SIGNUP_BONUS,
   type UserProfile,
 } from "@shared/schema";
 
@@ -317,10 +319,35 @@ export async function registerRoutes(
         lastLeadTime: new Date(),
       });
 
+      // Award referral bonus if user has a referrer
+      // Reload latest user data to get current referral linkage
+      let referralBonusAwarded = 0;
+      const freshUser = await storage.getUserById(user.id);
+      if (freshUser?.referredBy) {
+        referralBonusAwarded = Math.floor(pointsAwarded * REFERRAL_BONUS_PERCENT / 100);
+        if (referralBonusAwarded > 0) {
+          const referrer = await storage.getUserById(freshUser.referredBy);
+          if (referrer) {
+            // Update referrer's balance and earnings
+            await storage.updateUser(referrer.id, {
+              pointsBalance: referrer.pointsBalance + referralBonusAwarded,
+              referralEarnings: (referrer.referralEarnings || 0) + referralBonusAwarded,
+            });
+            
+            // Also update the referral record's bonus points
+            const referral = await storage.getReferralByRefereeId(user.id);
+            if (referral) {
+              await storage.addReferralBonusPoints(referral.id, referralBonusAwarded);
+            }
+          }
+        }
+      }
+
       res.json({
         success: true,
         pointsAdded: pointsAwarded,
         newBalance,
+        referralBonusAwarded,
       });
     } catch (error) {
       console.error('Error processing postback:', error);
@@ -748,6 +775,160 @@ export async function registerRoutes(
     } catch (error) {
       console.error('Error making user admin:', error);
       res.status(500).json({ error: 'Failed to make user admin' });
+    }
+  });
+
+  // ==================== Referral System ====================
+
+  // Generate or get referral code for current user
+  app.get('/api/referral/code', authenticateUser, async (req: Request, res: Response) => {
+    try {
+      const user = (req as any).user;
+      
+      // Reload user to get latest data
+      const freshUser = await storage.getUserById(user.id);
+      if (!freshUser) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+      
+      // If user already has a referral code, return it
+      if (freshUser.referralCode) {
+        return res.json({ referralCode: freshUser.referralCode });
+      }
+
+      // Generate a unique referral code (with collision handling)
+      let referralCode: string;
+      let attempts = 0;
+      const maxAttempts = 5;
+      
+      do {
+        referralCode = `VB${freshUser.telegramId.slice(-6)}${randomUUID().slice(0, 4).toUpperCase()}`;
+        const existing = await storage.getUserByReferralCode(referralCode);
+        if (!existing) break;
+        attempts++;
+      } while (attempts < maxAttempts);
+      
+      if (attempts >= maxAttempts) {
+        // Use a fully random code as fallback
+        referralCode = `VB${randomUUID().slice(0, 10).toUpperCase()}`;
+      }
+      
+      await storage.updateUser(freshUser.id, { referralCode });
+      
+      res.json({ referralCode });
+    } catch (error) {
+      console.error('Error getting referral code:', error);
+      res.status(500).json({ error: 'Failed to get referral code' });
+    }
+  });
+
+  // Get referral stats for current user
+  app.get('/api/referral/stats', authenticateUser, async (req: Request, res: Response) => {
+    try {
+      const user = (req as any).user;
+      
+      // Reload user to get latest data
+      const freshUser = await storage.getUserById(user.id);
+      if (!freshUser) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+      
+      const referrals = await storage.getReferralsByReferrerId(freshUser.id);
+      
+      const totalReferrals = referrals.length;
+      const activeReferrals = referrals.filter(r => r.status === 'active').length;
+      const totalBonusEarned = referrals.reduce((sum, r) => sum + r.bonusPoints, 0);
+      
+      res.json({
+        totalReferrals,
+        activeReferrals,
+        totalBonusEarned,
+        referralEarnings: freshUser.referralEarnings || 0,
+        referralCode: freshUser.referralCode,
+        referrals: referrals.map(r => ({
+          id: r.id,
+          bonusPoints: r.bonusPoints,
+          status: r.status,
+          createdAt: r.createdAt,
+        })),
+      });
+    } catch (error) {
+      console.error('Error getting referral stats:', error);
+      res.status(500).json({ error: 'Failed to get referral stats' });
+    }
+  });
+
+  // Apply referral code during signup (called after user creation)
+  app.post('/api/referral/apply', authenticateUser, async (req: Request, res: Response) => {
+    try {
+      const user = (req as any).user;
+      const { referralCode } = req.body;
+
+      // Reload user to get latest data
+      const freshUser = await storage.getUserById(user.id);
+      if (!freshUser) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+
+      // Check if user already has a referrer
+      if (freshUser.referredBy) {
+        return res.status(400).json({ error: 'You have already been referred' });
+      }
+
+      // Check if referral record already exists for this user
+      const existingReferral = await storage.getReferralByRefereeId(freshUser.id);
+      if (existingReferral) {
+        return res.status(400).json({ error: 'You have already been referred' });
+      }
+
+      // Find referrer by code
+      const referrer = await storage.getUserByReferralCode(referralCode);
+      if (!referrer) {
+        return res.status(404).json({ error: 'Invalid referral code' });
+      }
+
+      // Cannot refer yourself
+      if (referrer.id === freshUser.id) {
+        return res.status(400).json({ error: 'Cannot use your own referral code' });
+      }
+
+      // Update referee with referrer info
+      await storage.updateUser(freshUser.id, { referredBy: referrer.id });
+
+      // Create referral record
+      await storage.createReferral({
+        referrerId: referrer.id,
+        refereeId: freshUser.id,
+        bonusPoints: REFERRAL_SIGNUP_BONUS,
+        status: 'active',
+      });
+
+      // Get fresh referrer data for balance update
+      const freshReferrer = await storage.getUserById(referrer.id);
+      if (freshReferrer) {
+        // Award signup bonus to referrer
+        await storage.updateUser(freshReferrer.id, {
+          pointsBalance: freshReferrer.pointsBalance + REFERRAL_SIGNUP_BONUS,
+          referralEarnings: (freshReferrer.referralEarnings || 0) + REFERRAL_SIGNUP_BONUS,
+        });
+      }
+
+      // Award signup bonus to referee
+      const updatedUser = await storage.getUserById(freshUser.id);
+      if (updatedUser) {
+        await storage.updateUser(updatedUser.id, {
+          pointsBalance: updatedUser.pointsBalance + REFERRAL_SIGNUP_BONUS,
+        });
+      }
+
+      res.json({
+        success: true,
+        message: `Referral applied! You and your referrer each earned ${REFERRAL_SIGNUP_BONUS} bonus points.`,
+        bonusPoints: REFERRAL_SIGNUP_BONUS,
+      });
+    } catch (error) {
+      console.error('Error applying referral:', error);
+      res.status(500).json({ error: 'Failed to apply referral code' });
     }
   });
 

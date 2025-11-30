@@ -6,6 +6,7 @@ import { Dashboard } from "@/components/Dashboard";
 import { OfferWall } from "@/components/OfferWall";
 import { WithdrawForm } from "@/components/WithdrawForm";
 import { History } from "@/components/History";
+import { Referral } from "@/components/Referral";
 import { Navigation, type TabType } from "@/components/Navigation";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { 
@@ -245,6 +246,8 @@ export default function Home() {
             popupLoading={popupLoading}
           />
         );
+      case 'referrals':
+        return <Referral />;
       case 'history':
         return (
           <History 
@@ -271,8 +274,9 @@ export default function Home() {
     switch (activeTab) {
       case 'home': return 'Dashboard';
       case 'offers': return 'Offer Wall';
+      case 'referrals': return 'Invite Friends';
       case 'history': return 'History';
-      case 'withdraw': return 'Withdraw';
+      case 'withdraw': return 'Wallet';
       default: return 'VaultBanks';
     }
   };
