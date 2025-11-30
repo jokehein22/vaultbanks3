@@ -1,0 +1,74 @@
+## FRONTEND — TELEGRAM MINI APP UI
+
+index.html should be a single-page Telegram WebApp that:
+
+- Includes Telegram WebApp JS (t.me/vaultbanks_bot or the recommended SDK).
+- Initializes properly in window.Telegram.WebApp.
+- Reads initData and sends it to backend for validation & user bootstrap.
+- Style:
+    - Dark, “vault” cozy feeling.
+    - Neon accents (blues, purples, soft greens).
+    - Animated gradient background.
+    - Soft cards with rounded corners and subtle glow on hover/tap.
+- Layout / main sections:
+1. *Header / Logo*
+    - A circular “VB” badge as a text logo.
+    - Comment: vaultbanks.                                                                                 *Home Screen*
+    - Greeting: “Hey {{first_name}} 👋, welcome to VaultBanks.”
+    - Display:
+        - Points balance.
+        - Estimated USD balance for the user’s geo.
+        - Country info and payout rate (e.g., “*In your country, 2000 points ≈ $*X.”).
+    - Main CTA button: *“Start Offer”*.
+    - Short text: “Complete the offer, wait for approval, and watch your balance grow.”
+    
+    Behavior for “Start Offer”:
+    
+    - Call backend /api/click to get a new click_id.
+    - Construct the smart link URL:
+        - Constant SMART_LINK_BASE_URL = "https://your-smartlink.com" with a comment to replace.
+        - Append click_id as a query param.
+    - Open in a new tab/window using   Telegram-approved way.                                                                                 3. *Offer Info Section*
+    - Short explanation:
+        - What the user must do (e.g., “Complete the offer fully”).
+        - Reminder about 60-second cooldown.
+    - Text: “After approval, your reward appears here automatically.”
+4. *Wallet / History / Withdraw*
+    - Wallet card shows:
+        - Total points.
+        - Estimated USD balance.
+        - Lifetime leads.
+        - Last lead time (friendly “X minutes ago”).
+    - Leads history:
+        - Simple list: date, points added, country/rate used.
+    - Withdraw section:
+        - Shows minimum threshold for withdrawing (e.g., 2000 points ≈ $X).
+        - “Withdraw” button:
+            - Enabled only if points_balance >= minPoints.
+            - If disabled, show a small note explaining why.
+    
+    *Withdraw flow (frontend):*
+    
+    - When user taps “Withdraw”:
+        - Open modal or dedicated section with fields:
+            - Full Name (as in bank)
+            - Country
+            - Bank Name
+            - IBAN or Account Number
+            - SWIFT / BIC
+        - Show note:
+            - “Your payout is sent via our payment gateway.”
+            - “Never share this information with anyone in chat. Only inside this secure form.”
+        - Locally:
+            - Only store *masked* info (e.g., bank name + last 4 digits) if needed for UX.
+            - Do NOT store full raw bank details in localStorage.
+            - Add clear comments explaining this. - On submit:
+    - Call POST /api/withdraw with:
+        - pointsToWithdraw
+        - countryCode
+        - bankInfoSummary (only masked/summary string).
+    - On success:
+        - Show success message: “Withdrawal request submitted.”
+        - Optimistically update balance and add entry to withdrawals list with status = "pending".
+    - On error:
+        - Show friendly error message.

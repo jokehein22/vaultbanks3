@@ -213,6 +213,12 @@ export default function Home() {
   }, [withdrawMutation]);
 
 
+  // Handle start offer from dashboard - navigate to offers tab and start first offer
+  const handleDashboardStartOffer = useCallback(() => {
+    hapticFeedback('medium');
+    setActiveTab('offers');
+  }, []);
+
   // Render content based on active tab
   const renderContent = () => {
     switch (activeTab) {
@@ -220,7 +226,8 @@ export default function Home() {
         return (
           <Dashboard 
             user={user || null} 
-            isLoading={userLoading} 
+            isLoading={userLoading}
+            onStartOffer={handleDashboardStartOffer}
           />
         );
       case 'offers':
@@ -271,12 +278,12 @@ export default function Home() {
   };
 
   return (
-    <div className="flex flex-col h-screen bg-background">
+    <div className="flex flex-col h-screen vault-bg-animated">
       {/* Header */}
-      <header className="flex items-center justify-between px-4 py-3 border-b border-border bg-background/95 backdrop-blur-sm sticky top-0 z-40 safe-top">
+      <header className="flex items-center justify-between px-4 py-3 border-b border-border/50 bg-background/80 backdrop-blur-md sticky top-0 z-40 safe-top">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg gold-gradient flex items-center justify-center">
-            <span className="text-black font-bold text-sm">V</span>
+          <div className="w-8 h-8 rounded-full vb-logo flex items-center justify-center">
+            <span className="text-white font-bold text-xs">VB</span>
           </div>
           <h1 className="text-lg font-semibold" data-testid="text-page-title">
             {getPageTitle()}
@@ -284,7 +291,7 @@ export default function Home() {
         </div>
         {user && (
           <div className="flex items-center gap-2 text-sm">
-            <span className="gold-text-gradient font-semibold tabular-nums">
+            <span className="neon-text-gradient font-semibold tabular-nums">
               {user.pointsBalance.toLocaleString()}
             </span>
             <span className="text-muted-foreground">pts</span>
