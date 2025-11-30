@@ -64,7 +64,7 @@ export default function Home() {
   const startOfferMutation = useMutation({
     mutationFn: async (offerId: number) => {
       const response = await apiRequest('POST', '/api/click', { offerId });
-      return response as ClickResponse;
+      return response as unknown as ClickResponse;
     },
     onSuccess: () => {
       hapticFeedback('success');
@@ -83,7 +83,7 @@ export default function Home() {
   const withdrawMutation = useMutation({
     mutationFn: async (data: { pointsToWithdraw: number; bankInfoSummary: string }) => {
       const response = await apiRequest('POST', '/api/withdraw', data);
-      return response as WithdrawResponse;
+      return response as unknown as WithdrawResponse;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/me'] });

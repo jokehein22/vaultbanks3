@@ -524,6 +524,233 @@ export async function registerRoutes(
     }
   });
 
+  // ==================== Admin API Routes ====================
+
+  // Admin middleware - check if user is admin
+  async function requireAdmin(req: Request, res: Response, next: Function) {
+    const user = (req as any).user;
+    if (!user || !user.isAdmin) {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+    next();
+  }
+
+  // Get all users (admin)
+  app.get('/api/admin/users', authenticateUser, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const allUsers = await storage.getAllUsers();
+      res.json(allUsers);
+    } catch (error) {
+      console.error('Error fetching users:', error);
+      res.status(500).json({ error: 'Failed to fetch users' });
+    }
+  });
+
+  // Get all withdrawals (admin)
+  app.get('/api/admin/withdrawals', authenticateUser, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const allWithdrawals = await storage.getAllWithdrawals();
+      res.json(allWithdrawals);
+    } catch (error) {
+      console.error('Error fetching withdrawals:', error);
+      res.status(500).json({ error: 'Failed to fetch withdrawals' });
+    }
+  });
+
+  // Get pending withdrawals (admin)
+  app.get('/api/admin/withdrawals/pending', authenticateUser, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const pendingWithdrawals = await storage.getPendingWithdrawals();
+      res.json(pendingWithdrawals);
+    } catch (error) {
+      console.error('Error fetching pending withdrawals:', error);
+      res.status(500).json({ error: 'Failed to fetch pending withdrawals' });
+    }
+  });
+
+  // Update withdrawal status (admin)
+  app.patch('/api/admin/withdrawals/:id', authenticateUser, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const withdrawalId = parseInt(req.params.id);
+      const { status, adminNotes } = req.body;
+
+      if (!['pending', 'approved', 'rejected', 'processing', 'completed'].includes(status)) {
+        return res.status(400).json({ error: 'Invalid status' });
+      }
+
+      const updated = await storage.updateWithdrawal(withdrawalId, {
+        status,
+        adminNotes,
+        processedAt: ['approved', 'rejected', 'completed'].includes(status) ? new Date() : undefined,
+      });
+
+      if (!updated) {
+        return res.status(404).json({ error: 'Withdrawal not found' });
+      }
+
+      res.json(updated);
+    } catch (error) {
+      console.error('Error updating withdrawal:', error);
+      res.status(500).json({ error: 'Failed to update withdrawal' });
+    }
+  });
+
+  // Get all offers (admin - including inactive)
+  app.get('/api/admin/offers', authenticateUser, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const allOffers = await storage.getAllOffers();
+      res.json(allOffers);
+    } catch (error) {
+      console.error('Error fetching offers:', error);
+      res.status(500).json({ error: 'Failed to fetch offers' });
+    }
+  });
+
+  // Create offer (admin)
+  app.post('/api/admin/offers', authenticateUser, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { code, title, description, lockerUrl, iconName, isActive } = req.body;
+
+      if (!code || !title || !lockerUrl) {
+        return res.status(400).json({ error: 'code, title, and lockerUrl are required' });
+      }
+
+      const newOffer = await storage.createOffer({
+        code,
+        title,
+        description,
+        lockerUrl,
+        iconName: iconName || 'gift',
+        isActive: isActive !== false,
+      });
+
+      res.json(newOffer);
+    } catch (error) {
+      console.error('Error creating offer:', error);
+      res.status(500).json({ error: 'Failed to create offer' });
+    }
+  });
+
+  // Update offer (admin)
+  app.patch('/api/admin/offers/:id', authenticateUser, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const offerId = parseInt(req.params.id);
+      const { title, description, lockerUrl, iconName, isActive } = req.body;
+
+      const updated = await storage.updateOffer(offerId, {
+        title,
+        description,
+        lockerUrl,
+        iconName,
+        isActive,
+      });
+
+      if (!updated) {
+        return res.status(404).json({ error: 'Offer not found' });
+      }
+
+      res.json(updated);
+    } catch (error) {
+      console.error('Error updating offer:', error);
+      res.status(500).json({ error: 'Failed to update offer' });
+    }
+  });
+
+  // Delete offer (admin)
+  app.delete('/api/admin/offers/:id', authenticateUser, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const offerId = parseInt(req.params.id);
+      const hardDeleted = await storage.deleteOffer(offerId);
+      
+      if (hardDeleted) {
+        res.json({ success: true, message: 'Offer deleted' });
+      } else {
+        res.json({ success: true, message: 'Offer deactivated (has existing clicks/leads)' });
+      }
+    } catch (error) {
+      console.error('Error deleting offer:', error);
+      res.status(500).json({ error: 'Failed to delete offer' });
+    }
+  });
+
+  // Get all leads (admin)
+  app.get('/api/admin/leads', authenticateUser, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const allLeads = await storage.getAllLeads();
+      res.json(allLeads);
+    } catch (error) {
+      console.error('Error fetching leads:', error);
+      res.status(500).json({ error: 'Failed to fetch leads' });
+    }
+  });
+
+  // Analytics summary (admin)
+  app.get('/api/admin/analytics', authenticateUser, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const [allUsers, allWithdrawals, leadsSummary, allOffers] = await Promise.all([
+        storage.getAllUsers(),
+        storage.getAllWithdrawals(),
+        storage.getLeadsSummary(),
+        storage.getAllOffers(),
+      ]);
+
+      // Calculate statistics
+      const totalUsers = allUsers.length;
+      const totalLeads = leadsSummary.total;
+      const totalPointsInCirculation = allUsers.reduce((sum, u) => sum + u.pointsBalance, 0);
+      const totalWithdrawals = allWithdrawals.length;
+      const pendingWithdrawals = allWithdrawals.filter(w => w.status === 'pending').length;
+      const completedWithdrawals = allWithdrawals.filter(w => w.status === 'completed').length;
+      const totalUsdWithdrawn = allWithdrawals
+        .filter(w => w.status === 'completed')
+        .reduce((sum, w) => sum + w.usdAmount, 0);
+
+      res.json({
+        totalUsers,
+        totalLeads,
+        totalPointsInCirculation,
+        totalWithdrawals,
+        pendingWithdrawals,
+        completedWithdrawals,
+        totalUsdWithdrawn,
+        totalOffers: allOffers.length,
+        activeOffers: allOffers.filter(o => o.isActive).length,
+        leadsByGeo: leadsSummary.byGeo,
+        leadsByOffer: leadsSummary.byOffer,
+        dailyLeads: leadsSummary.dailyLast7Days,
+      });
+    } catch (error) {
+      console.error('Error fetching analytics:', error);
+      res.status(500).json({ error: 'Failed to fetch analytics' });
+    }
+  });
+
+  // Make a user admin (for initial setup - should be secured in production)
+  app.post('/api/admin/make-admin/:telegramId', async (req: Request, res: Response) => {
+    try {
+      const adminSecret = req.headers['x-admin-secret'] || req.query.secret;
+      const expectedSecret = process.env.ADMIN_SECRET;
+      
+      // Require secret in production
+      if (expectedSecret && adminSecret !== expectedSecret) {
+        return res.status(403).json({ error: 'Invalid admin secret' });
+      }
+
+      const { telegramId } = req.params;
+      const user = await storage.getUserByTelegramId(telegramId);
+      
+      if (!user) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+
+      const updated = await storage.updateUser(user.id, { isAdmin: true });
+      res.json({ success: true, user: updated });
+    } catch (error) {
+      console.error('Error making user admin:', error);
+      res.status(500).json({ error: 'Failed to make user admin' });
+    }
+  });
+
   // ==================== Seed Offers (Admin/Setup) ====================
 
   app.post('/api/admin/seed-offers', async (req: Request, res: Response) => {

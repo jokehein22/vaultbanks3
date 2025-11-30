@@ -1,4 +1,4 @@
-import { eq, desc, and, gte, sql } from "drizzle-orm";
+import { eq, desc, and, gte, sql, ne, isNull } from "drizzle-orm";
 import { db } from "./db";
 import { 
   users, 
@@ -8,6 +8,8 @@ import {
   withdrawals, 
   rewardedPopups,
   inappRewards,
+  cpaNetworks,
+  referrals,
   type User,
   type InsertUser,
   type Offer,
@@ -22,6 +24,10 @@ import {
   type InsertRewardedPopup,
   type InappReward,
   type InsertInappReward,
+  type CpaNetwork,
+  type InsertCpaNetwork,
+  type Referral,
+  type InsertReferral,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -62,6 +68,29 @@ export interface IStorage {
   getInappRewardsCountToday(userId: number): Promise<number>;
   getLastInappReward(userId: number): Promise<InappReward | undefined>;
   createInappReward(reward: InsertInappReward): Promise<InappReward>;
+  
+  // Admin functions
+  getAllUsers(): Promise<User[]>;
+  getAllWithdrawals(): Promise<Withdrawal[]>;
+  getAllLeads(): Promise<Lead[]>;
+  getLeadsCount(): Promise<number>;
+  getLeadsSummary(): Promise<{ byGeo: Record<string, number>; byOffer: Record<string, number>; dailyLast7Days: Record<string, number>; total: number }>;
+  getPendingWithdrawals(): Promise<Withdrawal[]>;
+  getAllOffers(): Promise<Offer[]>;
+  updateOffer(id: number, data: Partial<Offer>): Promise<Offer | undefined>;
+  deleteOffer(id: number): Promise<boolean>;
+  
+  // CPA Networks
+  getCpaNetworks(): Promise<CpaNetwork[]>;
+  getCpaNetworkByCode(code: string): Promise<CpaNetwork | undefined>;
+  createCpaNetwork(network: InsertCpaNetwork): Promise<CpaNetwork>;
+  updateCpaNetwork(id: number, data: Partial<CpaNetwork>): Promise<CpaNetwork | undefined>;
+  
+  // Referrals
+  getUserByReferralCode(code: string): Promise<User | undefined>;
+  createReferral(referral: InsertReferral): Promise<Referral>;
+  getReferralsByReferrerId(referrerId: number): Promise<Referral[]>;
+  updateReferralBonus(id: number, bonusPoints: number): Promise<Referral | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -255,6 +284,142 @@ export class DatabaseStorage implements IStorage {
   async createInappReward(reward: InsertInappReward): Promise<InappReward> {
     const [newReward] = await db.insert(inappRewards).values(reward).returning();
     return newReward;
+  }
+
+  // ==================== Admin Functions ====================
+
+  async getAllUsers(): Promise<User[]> {
+    return db.select().from(users).orderBy(desc(users.createdAt));
+  }
+
+  async getAllWithdrawals(): Promise<Withdrawal[]> {
+    return db.select().from(withdrawals).orderBy(desc(withdrawals.createdAt));
+  }
+
+  async getAllLeads(): Promise<Lead[]> {
+    return db.select().from(leads).orderBy(desc(leads.createdAt));
+  }
+
+  async getLeadsCount(): Promise<number> {
+    const result = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(leads);
+    return result[0]?.count || 0;
+  }
+
+  async getLeadsSummary(): Promise<{ byGeo: Record<string, number>; byOffer: Record<string, number>; dailyLast7Days: Record<string, number>; total: number }> {
+    const allLeads = await db.select().from(leads);
+    
+    const byGeo = allLeads.reduce((acc, lead) => {
+      const country = lead.countryCode || 'Unknown';
+      acc[country] = (acc[country] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
+
+    const byOffer = allLeads.reduce((acc, lead) => {
+      const offerId = lead.offerId?.toString() || 'Unknown';
+      acc[offerId] = (acc[offerId] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
+
+    const sevenDaysAgo = new Date();
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+    const recentLeads = allLeads.filter(l => l.createdAt && new Date(l.createdAt) >= sevenDaysAgo);
+    const dailyLast7Days = recentLeads.reduce((acc, lead) => {
+      const day = new Date(lead.createdAt!).toISOString().split('T')[0];
+      acc[day] = (acc[day] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
+
+    return { byGeo, byOffer, dailyLast7Days, total: allLeads.length };
+  }
+
+  async getPendingWithdrawals(): Promise<Withdrawal[]> {
+    return db
+      .select()
+      .from(withdrawals)
+      .where(eq(withdrawals.status, 'pending'))
+      .orderBy(desc(withdrawals.createdAt));
+  }
+
+  async getAllOffers(): Promise<Offer[]> {
+    return db.select().from(offers).orderBy(desc(offers.createdAt));
+  }
+
+  async updateOffer(id: number, data: Partial<Offer>): Promise<Offer | undefined> {
+    const [updatedOffer] = await db
+      .update(offers)
+      .set(data)
+      .where(eq(offers.id, id))
+      .returning();
+    return updatedOffer;
+  }
+
+  async deleteOffer(id: number): Promise<boolean> {
+    // Check if offer has any clicks or leads referencing it
+    const [clickCount] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(clicks)
+      .where(eq(clicks.offerId, id));
+    
+    if (clickCount?.count > 0) {
+      // Soft delete - just mark as inactive instead of deleting
+      await db.update(offers).set({ isActive: false }).where(eq(offers.id, id));
+      return false; // Indicates soft delete
+    }
+    
+    await db.delete(offers).where(eq(offers.id, id));
+    return true; // Indicates hard delete
+  }
+
+  // ==================== CPA Networks ====================
+
+  async getCpaNetworks(): Promise<CpaNetwork[]> {
+    return db.select().from(cpaNetworks).orderBy(desc(cpaNetworks.createdAt));
+  }
+
+  async getCpaNetworkByCode(code: string): Promise<CpaNetwork | undefined> {
+    const [network] = await db.select().from(cpaNetworks).where(eq(cpaNetworks.code, code));
+    return network;
+  }
+
+  async createCpaNetwork(network: InsertCpaNetwork): Promise<CpaNetwork> {
+    const [newNetwork] = await db.insert(cpaNetworks).values(network).returning();
+    return newNetwork;
+  }
+
+  async updateCpaNetwork(id: number, data: Partial<CpaNetwork>): Promise<CpaNetwork | undefined> {
+    const [updatedNetwork] = await db
+      .update(cpaNetworks)
+      .set(data)
+      .where(eq(cpaNetworks.id, id))
+      .returning();
+    return updatedNetwork;
+  }
+
+  // ==================== Referrals ====================
+
+  async getUserByReferralCode(code: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.referralCode, code));
+    return user;
+  }
+
+  async createReferral(referral: InsertReferral): Promise<Referral> {
+    const [newReferral] = await db.insert(referrals).values(referral).returning();
+    return newReferral;
+  }
+
+  async getReferralsByReferrerId(referrerId: number): Promise<Referral[]> {
+    return db.select().from(referrals).where(eq(referrals.referrerId, referrerId));
+  }
+
+  async updateReferralBonus(id: number, bonusPoints: number): Promise<Referral | undefined> {
+    const [updatedReferral] = await db
+      .update(referrals)
+      .set({ bonusPoints })
+      .where(eq(referrals.id, id))
+      .returning();
+    return updatedReferral;
   }
 }
 

@@ -73,6 +73,10 @@ export const users = pgTable("users", {
   pointsBalance: integer("points_balance").notNull().default(0),
   lifetimeLeads: integer("lifetime_leads").notNull().default(0),
   lastLeadTime: timestamp("last_lead_time"),
+  isAdmin: boolean("is_admin").notNull().default(false),
+  referralCode: text("referral_code").unique(),
+  referredBy: integer("referred_by").references(() => users.id),
+  referralEarnings: integer("referral_earnings").notNull().default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -117,9 +121,33 @@ export const withdrawals = pgTable("withdrawals", {
   usdAmount: real("usd_amount").notNull(),
   countryCode: text("country_code"),
   bankInfoSummary: text("bank_info_summary"),
-  status: text("status").notNull().default("pending"),
+  status: text("status").notNull().default("pending"), // pending, approved, rejected, processing, completed
+  adminNotes: text("admin_notes"),
+  wiseTransferId: text("wise_transfer_id"),
+  processedAt: timestamp("processed_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// CPA Networks for multi-network support
+export const cpaNetworks = pgTable("cpa_networks", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  code: text("code").notNull().unique(), // e.g., 'network1', 'cpalead', 'ogads'
+  name: text("name").notNull(),
+  postbackSecret: text("postback_secret"),
+  basePayoutMultiplier: real("base_payout_multiplier").notNull().default(1.0),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// Referrals tracking
+export const referrals = pgTable("referrals", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  referrerId: integer("referrer_id").notNull().references(() => users.id),
+  refereeId: integer("referee_id").notNull().references(() => users.id).unique(),
+  bonusPoints: integer("bonus_points").notNull().default(0),
+  status: text("status").notNull().default("active"), // active, inactive
+  createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
 export const rewardedPopups = pgTable("rewarded_popups", {
@@ -174,6 +202,16 @@ export const insertInappRewardSchema = createInsertSchema(inappRewards).omit({
   createdAt: true,
 });
 
+export const insertCpaNetworkSchema = createInsertSchema(cpaNetworks).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertReferralSchema = createInsertSchema(referrals).omit({
+  id: true,
+  createdAt: true,
+});
+
 // ==================== TYPES ====================
 
 export type User = typeof users.$inferSelect;
@@ -196,6 +234,12 @@ export type InsertRewardedPopup = z.infer<typeof insertRewardedPopupSchema>;
 
 export type InappReward = typeof inappRewards.$inferSelect;
 export type InsertInappReward = z.infer<typeof insertInappRewardSchema>;
+
+export type CpaNetwork = typeof cpaNetworks.$inferSelect;
+export type InsertCpaNetwork = z.infer<typeof insertCpaNetworkSchema>;
+
+export type Referral = typeof referrals.$inferSelect;
+export type InsertReferral = z.infer<typeof insertReferralSchema>;
 
 // ==================== API RESPONSE TYPES ====================
 
