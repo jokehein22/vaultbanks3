@@ -101,25 +101,25 @@ export function OfferWall({
       {/* Ad Reward Section */}
       <div className="space-y-3">
         <h2 className="text-lg font-semibold flex items-center gap-2">
-          <Video className="w-5 h-5 text-primary" />
+          <Video className="w-5 h-5 text-purple-400" />
           Quick Rewards
         </h2>
         
         <div className="grid grid-cols-2 gap-3">
           {/* Watch Ad Button */}
-          <Card className="p-4 border-primary/20 hover-elevate active-elevate-2" data-testid="card-watch-ad">
+          <Card className="p-4 vault-card border-blue-500/20" data-testid="card-watch-ad">
             <div className="flex flex-col items-center text-center">
-              <div className="w-12 h-12 rounded-xl gold-gradient flex items-center justify-center mb-3">
-                <Eye className="w-6 h-6 text-black" />
+              <div className="w-12 h-12 rounded-xl neon-gradient-blue flex items-center justify-center mb-3">
+                <Eye className="w-6 h-6 text-white" />
               </div>
               <h3 className="font-semibold text-sm mb-1" data-testid="text-watch-ad-title">Watch Ad</h3>
               <p className="text-xs text-muted-foreground mb-3">Earn instant points</p>
-              <Badge variant="outline" className="bg-green-500/10 text-green-400 border-green-500/30 mb-3" data-testid="badge-watch-ad-reward">
+              <Badge variant="outline" className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30 mb-3" data-testid="badge-watch-ad-reward">
                 +20 pts
               </Badge>
               <Button 
                 size="sm" 
-                className="w-full"
+                className="w-full neon-gradient-blue"
                 onClick={handleWatchAd}
                 disabled={adLoading}
                 data-testid="button-watch-ad"
@@ -134,14 +134,14 @@ export function OfferWall({
           </Card>
 
           {/* Visit & Earn Button */}
-          <Card className="p-4 border-accent/20 hover-elevate active-elevate-2" data-testid="card-visit-earn">
+          <Card className="p-4 vault-card border-emerald-500/20" data-testid="card-visit-earn">
             <div className="flex flex-col items-center text-center">
-              <div className="w-12 h-12 rounded-xl green-gradient flex items-center justify-center mb-3">
+              <div className="w-12 h-12 rounded-xl neon-gradient-green flex items-center justify-center mb-3">
                 <ExternalLink className="w-6 h-6 text-white" />
               </div>
               <h3 className="font-semibold text-sm mb-1" data-testid="text-visit-earn-title">Visit & Earn</h3>
               <p className="text-xs text-muted-foreground mb-3">Quick popup reward</p>
-              <Badge variant="outline" className="bg-green-500/10 text-green-400 border-green-500/30 mb-3" data-testid="badge-visit-earn-reward">
+              <Badge variant="outline" className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30 mb-3" data-testid="badge-visit-earn-reward">
                 +30 pts
               </Badge>
               <Button 
@@ -166,7 +166,7 @@ export function OfferWall({
       {/* Offers Wall */}
       <div className="space-y-3">
         <h2 className="text-lg font-semibold flex items-center gap-2">
-          <Gift className="w-5 h-5 text-primary" />
+          <Gift className="w-5 h-5 text-purple-400" />
           Complete Offers
         </h2>
         <p className="text-sm text-muted-foreground">
@@ -174,7 +174,7 @@ export function OfferWall({
         </p>
 
         {offers.length === 0 ? (
-          <Card className="p-8 text-center">
+          <Card className="p-8 text-center vault-card">
             <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
               <Gift className="w-8 h-8 text-muted-foreground" />
             </div>

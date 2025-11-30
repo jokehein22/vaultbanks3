@@ -144,17 +144,17 @@ export function Referral() {
 
   return (
     <div className="space-y-4">
-      <Card>
+      <Card className="vault-card">
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-lg">
-            <Share2 className="w-5 h-5 text-primary" />
+            <Share2 className="w-5 h-5 text-purple-400" />
             Your Referral Code
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex items-center gap-2">
             <div 
-              className="flex-1 bg-muted/50 rounded-lg px-4 py-3 font-mono text-lg text-center tracking-wider"
+              className="flex-1 bg-muted/50 rounded-lg px-4 py-3 font-mono text-lg text-center tracking-wider neon-text-gradient"
               data-testid="text-referral-code"
             >
               {referralCode?.referralCode || "Loading..."}
@@ -166,7 +166,7 @@ export function Referral() {
               data-testid="button-copy-referral"
             >
               {copied ? (
-                <CheckCircle2 className="w-4 h-4 text-green-500" />
+                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
               ) : (
                 <Copy className="w-4 h-4" />
               )}
@@ -175,7 +175,7 @@ export function Referral() {
           
           <Button 
             onClick={handleShare} 
-            className="w-full"
+            className="w-full neon-gradient-purple"
             data-testid="button-share-referral"
           >
             <Share2 className="w-4 h-4 mr-2" />
@@ -184,46 +184,46 @@ export function Referral() {
 
           <div className="text-sm text-muted-foreground text-center space-y-1">
             <p>When friends sign up with your code:</p>
-            <div className="flex items-center justify-center gap-4">
-              <Badge variant="secondary" className="gap-1">
+            <div className="flex items-center justify-center gap-4 flex-wrap">
+              <Badge variant="secondary" className="gap-1 bg-emerald-500/10 text-emerald-400 border-emerald-500/30">
                 <Gift className="w-3 h-3" />
                 You get {REFERRAL_SIGNUP_BONUS} pts
               </Badge>
-              <Badge variant="secondary" className="gap-1">
+              <Badge variant="secondary" className="gap-1 bg-emerald-500/10 text-emerald-400 border-emerald-500/30">
                 <Gift className="w-3 h-3" />
                 They get {REFERRAL_SIGNUP_BONUS} pts
               </Badge>
             </div>
             <p className="mt-2">
-              Plus earn <span className="text-primary font-semibold">{REFERRAL_BONUS_PERCENT}%</span> of their lead earnings forever!
+              Plus earn <span className="text-purple-400 font-semibold">{REFERRAL_BONUS_PERCENT}%</span> of their lead earnings forever!
             </p>
           </div>
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="vault-card">
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-lg">
-            <Coins className="w-5 h-5 text-primary" />
+            <Coins className="w-5 h-5 text-purple-400" />
             Referral Earnings
           </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-2 gap-4">
-            <div className="bg-muted/50 rounded-lg p-4 text-center">
-              <Users className="w-6 h-6 mx-auto mb-2 text-muted-foreground" />
+            <Card className="p-4 text-center">
+              <Users className="w-6 h-6 mx-auto mb-2 text-blue-400" />
               <p className="text-2xl font-bold" data-testid="text-total-referrals">
                 {stats?.totalReferrals || 0}
               </p>
               <p className="text-xs text-muted-foreground">Total Referrals</p>
-            </div>
-            <div className="bg-muted/50 rounded-lg p-4 text-center">
-              <Coins className="w-6 h-6 mx-auto mb-2 text-primary" />
-              <p className="text-2xl font-bold gold-text-gradient" data-testid="text-referral-earnings">
+            </Card>
+            <Card className="p-4 text-center">
+              <Coins className="w-6 h-6 mx-auto mb-2 text-emerald-400" />
+              <p className="text-2xl font-bold neon-text-gradient" data-testid="text-referral-earnings">
                 {(stats?.referralEarnings || 0).toLocaleString()}
               </p>
               <p className="text-xs text-muted-foreground">Points Earned</p>
-            </div>
+            </Card>
           </div>
           
           {stats?.referrals && stats.referrals.length > 0 && (
@@ -232,12 +232,12 @@ export function Referral() {
               {stats.referrals.slice(0, 5).map((ref) => (
                 <div 
                   key={ref.id} 
-                  className="flex items-center justify-between py-2 border-b border-border last:border-0"
+                  className="flex items-center justify-between py-2 border-b border-border/50 last:border-0"
                 >
                   <div className="flex items-center gap-2">
                     <Badge 
                       variant={ref.status === 'active' ? 'default' : 'secondary'}
-                      className="text-xs"
+                      className={`text-xs ${ref.status === 'active' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' : ''}`}
                     >
                       {ref.status}
                     </Badge>
@@ -245,7 +245,7 @@ export function Referral() {
                       {new Date(ref.createdAt).toLocaleDateString()}
                     </span>
                   </div>
-                  <span className="text-sm font-medium text-green-500">
+                  <span className="text-sm font-medium text-emerald-400">
                     +{ref.bonusPoints} pts
                   </span>
                 </div>
@@ -255,10 +255,10 @@ export function Referral() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="vault-card">
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-lg">
-            <Gift className="w-5 h-5 text-primary" />
+            <Gift className="w-5 h-5 text-purple-400" />
             Have a Referral Code?
           </CardTitle>
         </CardHeader>

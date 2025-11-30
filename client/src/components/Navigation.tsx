@@ -30,7 +30,7 @@ export function Navigation({ activeTab, onTabChange }: NavigationProps) {
   };
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-lg border-t border-border safe-bottom">
+    <nav className="fixed bottom-0 left-0 right-0 z-50 bg-background/90 backdrop-blur-xl border-t border-border/50 safe-bottom">
       <div className="flex items-center justify-around h-16 max-w-lg mx-auto px-2">
         {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
           const isActive = activeTab === id;
@@ -42,7 +42,7 @@ export function Navigation({ activeTab, onTabChange }: NavigationProps) {
                 flex flex-col items-center justify-center gap-1 h-14 flex-1 rounded-xl
                 transition-all duration-200
                 ${isActive 
-                  ? 'text-primary bg-primary/10' 
+                  ? 'text-purple-400 bg-purple-500/10' 
                   : 'text-muted-foreground hover:text-foreground'
                 }
               `}
@@ -54,11 +54,11 @@ export function Navigation({ activeTab, onTabChange }: NavigationProps) {
                   isActive ? 'scale-110' : ''
                 }`} 
               />
-              <span className={`text-xs font-medium ${isActive ? 'text-primary' : ''}`}>
+              <span className={`text-xs font-medium ${isActive ? 'text-purple-400' : ''}`}>
                 {label}
               </span>
               {isActive && (
-                <div className="absolute bottom-1 w-1 h-1 rounded-full bg-primary" />
+                <div className="absolute bottom-1 w-1.5 h-1.5 rounded-full bg-purple-400" />
               )}
             </Button>
           );

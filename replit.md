@@ -139,7 +139,17 @@ VaultBanks is a Telegram Mini App (WebApp) that allows users to earn points by c
 - Header/background color customization
 
 ## Design
-- Dark theme optimized for Telegram
-- Gold (#EAB308) and Green (#22C55E) accent colors
+- Dark "vault" cozy theme optimized for Telegram
+- Neon accent colors: Blue (#3B82F6), Purple (#A855F7), Soft Green (#34D399)
+- Animated gradient background with slow color shifts
+- VB circular badge logo with neon gradient
+- Soft cards with rounded corners and subtle glow on hover/tap
 - Mobile-first responsive design
-- Bottom navigation with 4 tabs
+- Bottom navigation with 5 tabs (Home, Offers, Invite, History, Wallet)
+
+### UI Components
+- **Dashboard**: VB badge logo, personalized greeting with wave emoji, points balance with neon gradient text, payout rate info, "Start Offer" CTA button
+- **Offer Wall**: Quick Rewards section (Watch Ad +20pts, Visit & Earn +30pts), CPA offers grid with color-coded cards
+- **Withdraw Form**: Full bank details (Name, Country, Bank, IBAN, SWIFT/BIC), security notices, masked info storage
+- **History**: Friendly time format ("5 min ago"), color-coded status badges
+- **Referral**: Share code functionality, earnings stats, referral list

@@ -22,20 +22,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
 import { 
   Wallet, 
   Building, 
   AlertCircle,
   CheckCircle2,
   Loader2,
-  Info,
-  ArrowRight
+  ArrowRight,
+  Shield,
+  Lock,
+  AlertTriangle
 } from "lucide-react";
 import { MINIMUM_WITHDRAWAL_POINTS } from "@shared/schema";
 import type { UserProfile, WithdrawResponse } from "@shared/schema";
@@ -45,11 +41,11 @@ const withdrawFormSchema = z.object({
   pointsToWithdraw: z.number()
     .min(MINIMUM_WITHDRAWAL_POINTS, `Minimum withdrawal is ${MINIMUM_WITHDRAWAL_POINTS} points`)
     .int("Points must be a whole number"),
+  fullName: z.string().min(2, "Full name is required (as it appears on your bank account)"),
+  country: z.string().min(2, "Country is required"),
   bankName: z.string().min(2, "Bank name is required"),
-  accountNumber: z.string().min(5, "Account number is required"),
-  accountHolder: z.string().min(2, "Account holder name is required"),
-  swiftCode: z.string().optional(),
-  routingNumber: z.string().optional(),
+  iban: z.string().min(5, "IBAN or Account Number is required"),
+  swiftBic: z.string().optional(),
 });
 
 type WithdrawFormValues = z.infer<typeof withdrawFormSchema>;
@@ -62,6 +58,25 @@ interface WithdrawFormProps {
 
 const PRESET_AMOUNTS = [2000, 5000, 10000, 20000];
 
+const COMMON_COUNTRIES = [
+  { code: "US", name: "United States" },
+  { code: "GB", name: "United Kingdom" },
+  { code: "CA", name: "Canada" },
+  { code: "AU", name: "Australia" },
+  { code: "DE", name: "Germany" },
+  { code: "FR", name: "France" },
+  { code: "ES", name: "Spain" },
+  { code: "IT", name: "Italy" },
+  { code: "NL", name: "Netherlands" },
+  { code: "BR", name: "Brazil" },
+  { code: "MX", name: "Mexico" },
+  { code: "IN", name: "India" },
+  { code: "PH", name: "Philippines" },
+  { code: "NG", name: "Nigeria" },
+  { code: "PK", name: "Pakistan" },
+  { code: "BD", name: "Bangladesh" },
+];
+
 export function WithdrawForm({ user, onWithdraw, isPending }: WithdrawFormProps) {
   const [success, setSuccess] = useState<WithdrawResponse | null>(null);
 
@@ -69,11 +84,11 @@ export function WithdrawForm({ user, onWithdraw, isPending }: WithdrawFormProps)
     resolver: zodResolver(withdrawFormSchema),
     defaultValues: {
       pointsToWithdraw: MINIMUM_WITHDRAWAL_POINTS,
+      fullName: "",
+      country: user?.countryCode || "",
       bankName: "",
-      accountNumber: "",
-      accountHolder: "",
-      swiftCode: "",
-      routingNumber: "",
+      iban: "",
+      swiftBic: "",
     },
   });
 
@@ -81,7 +96,6 @@ export function WithdrawForm({ user, onWithdraw, isPending }: WithdrawFormProps)
   const availablePoints = user?.pointsBalance || 0;
   const canWithdraw = availablePoints >= MINIMUM_WITHDRAWAL_POINTS;
 
-  // Calculate USD value
   const usdValue = user 
     ? (pointsToWithdraw / user.payoutRate.points) * user.payoutRate.usd 
     : 0;
@@ -96,10 +110,15 @@ export function WithdrawForm({ user, onWithdraw, isPending }: WithdrawFormProps)
   const onSubmit = async (values: WithdrawFormValues) => {
     hapticFeedback('medium');
     
+    const maskedIban = values.iban.length > 4 
+      ? `****${values.iban.slice(-4)}` 
+      : values.iban;
+    
     const bankInfoSummary = [
+      values.fullName,
+      values.country,
       values.bankName,
-      `****${values.accountNumber.slice(-4)}`,
-      values.accountHolder,
+      maskedIban,
     ].join(' | ');
 
     const result = await onWithdraw({
@@ -116,9 +135,9 @@ export function WithdrawForm({ user, onWithdraw, isPending }: WithdrawFormProps)
 
   if (success) {
     return (
-      <Card className="p-6 text-center">
-        <div className="w-16 h-16 rounded-full bg-green-500/20 flex items-center justify-center mx-auto mb-4">
-          <CheckCircle2 className="w-8 h-8 text-green-400" />
+      <Card className="p-6 text-center vault-card">
+        <div className="w-16 h-16 rounded-full bg-emerald-500/20 flex items-center justify-center mx-auto mb-4">
+          <CheckCircle2 className="w-8 h-8 text-emerald-400" />
         </div>
         <h2 className="text-xl font-semibold mb-2">Withdrawal Submitted</h2>
         <p className="text-muted-foreground mb-4">
@@ -131,7 +150,7 @@ export function WithdrawForm({ user, onWithdraw, isPending }: WithdrawFormProps)
           </div>
           <div className="flex justify-between">
             <span className="text-muted-foreground">USD Amount</span>
-            <span className="font-semibold tabular-nums">${success.usdAmount.toFixed(2)}</span>
+            <span className="font-semibold tabular-nums text-emerald-400">${success.usdAmount.toFixed(2)}</span>
           </div>
           <div className="flex justify-between">
             <span className="text-muted-foreground">New Balance</span>
@@ -140,7 +159,7 @@ export function WithdrawForm({ user, onWithdraw, isPending }: WithdrawFormProps)
         </div>
         <Button 
           onClick={() => setSuccess(null)} 
-          className="w-full"
+          className="w-full neon-gradient-purple"
           data-testid="button-new-withdrawal"
         >
           Make Another Withdrawal
@@ -151,7 +170,7 @@ export function WithdrawForm({ user, onWithdraw, isPending }: WithdrawFormProps)
 
   if (!canWithdraw) {
     return (
-      <Card className="p-6 text-center">
+      <Card className="p-6 text-center vault-card">
         <div className="w-16 h-16 rounded-full bg-yellow-500/20 flex items-center justify-center mx-auto mb-4">
           <AlertCircle className="w-8 h-8 text-yellow-400" />
         </div>
@@ -162,11 +181,11 @@ export function WithdrawForm({ user, onWithdraw, isPending }: WithdrawFormProps)
         <div className="bg-muted/30 rounded-lg p-4 mb-4">
           <div className="flex justify-between items-center">
             <span className="text-muted-foreground">Your Balance</span>
-            <span className="font-semibold text-xl tabular-nums">{availablePoints.toLocaleString()} pts</span>
+            <span className="font-semibold text-xl tabular-nums neon-text-gradient">{availablePoints.toLocaleString()} pts</span>
           </div>
-          <div className="mt-2 h-2 bg-muted rounded-full overflow-hidden">
+          <div className="mt-3 h-2 bg-muted rounded-full overflow-hidden">
             <div 
-              className="h-full gold-gradient transition-all duration-500"
+              className="h-full neon-gradient-purple transition-all duration-500"
               style={{ width: `${Math.min((availablePoints / MINIMUM_WITHDRAWAL_POINTS) * 100, 100)}%` }}
             />
           </div>
@@ -181,18 +200,18 @@ export function WithdrawForm({ user, onWithdraw, isPending }: WithdrawFormProps)
   return (
     <div className="space-y-4">
       {/* Balance & Rate Info */}
-      <Card className="p-4 border-primary/20">
+      <Card className="p-4 vault-card border-purple-500/20">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
-            <Wallet className="w-5 h-5 text-primary" />
+            <Wallet className="w-5 h-5 text-purple-400" />
             <span className="text-sm text-muted-foreground">Available</span>
           </div>
-          <span className="font-semibold text-lg tabular-nums" data-testid="text-available-points">
+          <span className="font-semibold text-lg tabular-nums neon-text-gradient" data-testid="text-available-points">
             {availablePoints.toLocaleString()} pts
           </span>
         </div>
         <div className="flex items-center gap-2 text-sm">
-          <Badge variant="outline" className="bg-accent/10 text-accent-foreground border-accent/30">
+          <Badge variant="outline" className="bg-purple-500/10 text-purple-400 border-purple-500/30">
             {user?.tier === 'TIER_1' ? 'Premium' : user?.tier === 'TIER_2' ? 'Standard' : 'Basic'}
           </Badge>
           <span className="text-muted-foreground">
@@ -205,7 +224,7 @@ export function WithdrawForm({ user, onWithdraw, isPending }: WithdrawFormProps)
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
           {/* Amount Selection */}
-          <Card className="p-4">
+          <Card className="p-4 vault-card">
             <FormField
               control={form.control}
               name="pointsToWithdraw"
@@ -213,7 +232,6 @@ export function WithdrawForm({ user, onWithdraw, isPending }: WithdrawFormProps)
                 <FormItem>
                   <FormLabel className="flex items-center gap-2">
                     Amount to Withdraw
-                    <Info className="w-4 h-4 text-muted-foreground" />
                   </FormLabel>
                   <FormControl>
                     <Input
@@ -226,9 +244,9 @@ export function WithdrawForm({ user, onWithdraw, isPending }: WithdrawFormProps)
                       data-testid="input-points-amount"
                     />
                   </FormControl>
-                  <FormDescription className="flex items-center gap-2">
+                  <FormDescription className="flex items-center gap-2 text-emerald-400">
                     <ArrowRight className="w-3 h-3" />
-                    <span className="tabular-nums">${usdValue.toFixed(2)} USD</span>
+                    <span className="tabular-nums font-medium">${usdValue.toFixed(2)} USD</span>
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -262,26 +280,51 @@ export function WithdrawForm({ user, onWithdraw, isPending }: WithdrawFormProps)
           </Card>
 
           {/* Bank Information */}
-          <Card className="p-4">
+          <Card className="p-4 vault-card">
             <div className="flex items-center gap-2 mb-4">
-              <Building className="w-5 h-5 text-muted-foreground" />
+              <Building className="w-5 h-5 text-purple-400" />
               <h3 className="font-semibold">Bank Information</h3>
             </div>
 
             <div className="space-y-4">
               <FormField
                 control={form.control}
-                name="accountHolder"
+                name="fullName"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Account Holder Name</FormLabel>
+                    <FormLabel>Full Name (as in bank account)</FormLabel>
                     <FormControl>
                       <Input 
                         placeholder="John Doe" 
                         {...field}
-                        data-testid="input-account-holder"
+                        data-testid="input-full-name"
                       />
                     </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="country"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Country</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-country">
+                          <SelectValue placeholder="Select your country" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {COMMON_COUNTRIES.map((country) => (
+                          <SelectItem key={country.code} value={country.code}>
+                            {country.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -307,15 +350,15 @@ export function WithdrawForm({ user, onWithdraw, isPending }: WithdrawFormProps)
 
               <FormField
                 control={form.control}
-                name="accountNumber"
+                name="iban"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Account Number / IBAN</FormLabel>
+                    <FormLabel>IBAN or Account Number</FormLabel>
                     <FormControl>
                       <Input 
-                        placeholder="1234567890" 
+                        placeholder="GB82 WEST 1234 5698 7654 32" 
                         {...field}
-                        data-testid="input-account-number"
+                        data-testid="input-iban"
                       />
                     </FormControl>
                     <FormMessage />
@@ -323,57 +366,59 @@ export function WithdrawForm({ user, onWithdraw, isPending }: WithdrawFormProps)
                 )}
               />
 
-              <Accordion type="single" collapsible className="w-full">
-                <AccordionItem value="additional" className="border-0">
-                  <AccordionTrigger className="text-sm text-muted-foreground py-2">
-                    Additional Details (Optional)
-                  </AccordionTrigger>
-                  <AccordionContent className="space-y-4 pt-2">
-                    <FormField
-                      control={form.control}
-                      name="swiftCode"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>SWIFT/BIC Code</FormLabel>
-                          <FormControl>
-                            <Input 
-                              placeholder="BOFAUS3N" 
-                              {...field}
-                              data-testid="input-swift-code"
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-
-                    <FormField
-                      control={form.control}
-                      name="routingNumber"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Routing Number</FormLabel>
-                          <FormControl>
-                            <Input 
-                              placeholder="026009593" 
-                              {...field}
-                              data-testid="input-routing-number"
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </AccordionContent>
-                </AccordionItem>
-              </Accordion>
+              <FormField
+                control={form.control}
+                name="swiftBic"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>
+                      SWIFT / BIC Code
+                      <span className="text-muted-foreground text-xs ml-2">(Optional)</span>
+                    </FormLabel>
+                    <FormControl>
+                      <Input 
+                        placeholder="BOFAUS3N" 
+                        {...field}
+                        data-testid="input-swift-bic"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
             </div>
           </Card>
+
+          {/* Security Notice */}
+          <Card className="p-4 vault-card border-blue-500/20 bg-blue-500/5">
+            <div className="flex gap-3">
+              <div className="w-10 h-10 rounded-lg neon-gradient-blue flex items-center justify-center flex-shrink-0">
+                <Shield className="w-5 h-5 text-white" />
+              </div>
+              <div className="space-y-2">
+                <h4 className="font-semibold text-sm flex items-center gap-2">
+                  <Lock className="w-3 h-3" />
+                  Secure Payment
+                </h4>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Your payout is sent via our secure payment gateway. We only store masked bank info for your reference.
+                </p>
+              </div>
+            </div>
+          </Card>
+
+          {/* Security Warning */}
+          <div className="flex items-start gap-2 px-2">
+            <AlertTriangle className="w-4 h-4 text-yellow-500 flex-shrink-0 mt-0.5" />
+            <p className="text-xs text-muted-foreground">
+              <strong className="text-yellow-500">Important:</strong> Never share your bank information with anyone in chat. Only enter it inside this secure form.
+            </p>
+          </div>
 
           {/* Submit Button */}
           <Button 
             type="submit" 
-            className="w-full h-12 text-base"
+            className="w-full h-12 text-base font-semibold neon-gradient-purple"
             disabled={isPending || pointsToWithdraw > availablePoints}
             data-testid="button-submit-withdrawal"
           >

@@ -10,10 +10,33 @@ import {
   XCircle,
   Loader2,
   History as HistoryIcon,
-  Wallet
+  Wallet,
+  RefreshCw,
+  AlertCircle
 } from "lucide-react";
 import type { Lead, Withdrawal } from "@shared/schema";
 import { formatDistanceToNow, format } from "date-fns";
+
+function getFriendlyTimeAgo(dateValue: string | Date | null | undefined): string {
+  if (!dateValue) return 'Recently';
+  
+  const date = typeof dateValue === 'string' ? new Date(dateValue) : dateValue;
+  const now = new Date();
+  const diffMs = now.getTime() - date.getTime();
+  const diffMins = Math.floor(diffMs / 60000);
+  
+  if (diffMins < 1) return 'Just now';
+  if (diffMins < 60) return `${diffMins} min ago`;
+  
+  const diffHours = Math.floor(diffMins / 60);
+  if (diffHours < 24) return `${diffHours}h ago`;
+  
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays === 1) return 'Yesterday';
+  if (diffDays < 7) return `${diffDays} days ago`;
+  
+  return format(date, 'MMM d, yyyy');
+}
 
 interface HistoryProps {
   leads: Lead[];
@@ -30,26 +53,42 @@ function getStatusBadge(status: string) {
           Pending
         </Badge>
       );
-    case 'processing':
+    case 'approved':
       return (
         <Badge variant="outline" className="bg-blue-500/10 text-blue-400 border-blue-500/30">
+          <CheckCircle2 className="w-3 h-3 mr-1" />
+          Approved
+        </Badge>
+      );
+    case 'processing':
+    case 'wise_pending':
+      return (
+        <Badge variant="outline" className="bg-purple-500/10 text-purple-400 border-purple-500/30">
           <Loader2 className="w-3 h-3 mr-1 animate-spin" />
           Processing
         </Badge>
       );
+    case 'completed':
     case 'paid':
-    case 'approved':
       return (
-        <Badge variant="outline" className="bg-green-500/10 text-green-400 border-green-500/30">
+        <Badge variant="outline" className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30">
           <CheckCircle2 className="w-3 h-3 mr-1" />
-          {status === 'paid' ? 'Paid' : 'Approved'}
+          Paid
         </Badge>
       );
     case 'rejected':
+    case 'wise_failed':
       return (
         <Badge variant="outline" className="bg-red-500/10 text-red-400 border-red-500/30">
           <XCircle className="w-3 h-3 mr-1" />
-          Rejected
+          {status === 'wise_failed' ? 'Failed' : 'Rejected'}
+        </Badge>
+      );
+    case 'refunded':
+      return (
+        <Badge variant="outline" className="bg-orange-500/10 text-orange-400 border-orange-500/30">
+          <RefreshCw className="w-3 h-3 mr-1" />
+          Refunded
         </Badge>
       );
     default:
@@ -93,7 +132,7 @@ export function History({ leads, withdrawals, isLoading }: HistoryProps) {
 function EarningsHistory({ leads }: { leads: Lead[] }) {
   if (leads.length === 0) {
     return (
-      <Card className="p-8 text-center">
+      <Card className="p-8 text-center vault-card">
         <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
           <HistoryIcon className="w-8 h-8 text-muted-foreground" />
         </div>
@@ -110,41 +149,39 @@ function EarningsHistory({ leads }: { leads: Lead[] }) {
       {leads.map((lead, index) => (
         <Card 
           key={lead.id || index} 
-          className="p-4"
+          className="p-4 vault-card"
           data-testid={`earnings-item-${lead.id || index}`}
         >
           <div className="flex items-center gap-3">
-            {/* Icon */}
-            <div className="w-10 h-10 rounded-lg bg-green-500/10 flex items-center justify-center flex-shrink-0">
-              <Coins className="w-5 h-5 text-green-400" />
+            <div className="w-10 h-10 rounded-lg bg-emerald-500/10 flex items-center justify-center flex-shrink-0">
+              <Coins className="w-5 h-5 text-emerald-400" />
             </div>
 
-            {/* Details */}
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <h4 className="font-medium text-sm truncate">
                   Offer Completed
                 </h4>
-                <span className="text-green-400 font-semibold tabular-nums text-sm flex-shrink-0">
+                <span className="text-emerald-400 font-semibold tabular-nums text-sm flex-shrink-0">
                   +{lead.pointsAwarded} pts
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2 mt-1">
                 <span className="text-xs text-muted-foreground">
-                  {lead.createdAt 
-                    ? format(new Date(lead.createdAt), 'MMM d, yyyy HH:mm')
-                    : 'Recently'}
+                  {getFriendlyTimeAgo(lead.createdAt)}
                 </span>
                 {lead.usdEstimateAtAward && (
-                  <span className="text-xs text-muted-foreground tabular-nums">
+                  <span className="text-xs text-emerald-400/70 tabular-nums">
                     ~${lead.usdEstimateAtAward.toFixed(2)}
                   </span>
                 )}
               </div>
               {lead.countryCode && (
-                <Badge variant="secondary" className="mt-2 text-xs">
-                  {lead.countryCode}
-                </Badge>
+                <div className="flex items-center gap-2 mt-2">
+                  <Badge variant="secondary" className="text-[10px]">
+                    {lead.countryCode}
+                  </Badge>
+                </div>
               )}
             </div>
           </div>
@@ -157,7 +194,7 @@ function EarningsHistory({ leads }: { leads: Lead[] }) {
 function WithdrawalsHistory({ withdrawals }: { withdrawals: Withdrawal[] }) {
   if (withdrawals.length === 0) {
     return (
-      <Card className="p-8 text-center">
+      <Card className="p-8 text-center vault-card">
         <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
           <Wallet className="w-8 h-8 text-muted-foreground" />
         </div>
@@ -174,30 +211,26 @@ function WithdrawalsHistory({ withdrawals }: { withdrawals: Withdrawal[] }) {
       {withdrawals.map((withdrawal, index) => (
         <Card 
           key={withdrawal.id || index} 
-          className="p-4"
+          className="p-4 vault-card"
           data-testid={`withdrawal-item-${withdrawal.id || index}`}
         >
           <div className="flex items-center gap-3">
-            {/* Icon */}
-            <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
-              <ArrowDownRight className="w-5 h-5 text-primary" />
+            <div className="w-10 h-10 rounded-lg bg-purple-500/10 flex items-center justify-center flex-shrink-0">
+              <ArrowDownRight className="w-5 h-5 text-purple-400" />
             </div>
 
-            {/* Details */}
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <h4 className="font-medium text-sm truncate">
                   Withdrawal
                 </h4>
-                <span className="font-semibold tabular-nums text-sm flex-shrink-0">
+                <span className="font-semibold tabular-nums text-sm flex-shrink-0 text-purple-400">
                   ${withdrawal.usdAmount.toFixed(2)}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2 mt-1">
                 <span className="text-xs text-muted-foreground">
-                  {withdrawal.createdAt 
-                    ? format(new Date(withdrawal.createdAt), 'MMM d, yyyy')
-                    : 'Recently'}
+                  {getFriendlyTimeAgo(withdrawal.createdAt)}
                 </span>
                 {getStatusBadge(withdrawal.status)}
               </div>
@@ -205,7 +238,7 @@ function WithdrawalsHistory({ withdrawals }: { withdrawals: Withdrawal[] }) {
                 <span className="tabular-nums">-{withdrawal.pointsAmount} pts</span>
                 {withdrawal.bankInfoSummary && (
                   <>
-                    <span>|</span>
+                    <span className="text-border">|</span>
                     <span className="truncate">{withdrawal.bankInfoSummary}</span>
                   </>
                 )}
