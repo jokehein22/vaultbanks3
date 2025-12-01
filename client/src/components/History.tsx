@@ -17,6 +17,7 @@ import {
 import type { Lead, Withdrawal } from "@shared/schema";
 import { formatDistanceToNow, format } from "date-fns";
 import { CopilotMessages } from "@/lib/copilot";
+import { AICopilotMessage } from "@/components/CopilotMessage";
 
 function getFriendlyTimeAgo(dateValue: string | Date | null | undefined): string {
   if (!dateValue) return 'Recently';
@@ -106,25 +107,10 @@ export function History({ leads, withdrawals, isLoading }: HistoryProps) {
     return <HistorySkeleton />;
   }
 
-  const hasSomeHistory = leads.length > 0 || withdrawals.length > 0;
-  const copilotMessage = hasSomeHistory 
-    ? "You're building something. One task at a time. That's real progress."
-    : "No completions yet. Your first one's waiting.";
-
   return (
     <div className="space-y-4">
-      {/* Copilot Header */}
-      <div className="flex items-center gap-3 p-4 rounded-xl bg-purple-500/10 border border-purple-500/20">
-        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-purple-700 flex items-center justify-center flex-shrink-0">
-          <Sparkles className="w-5 h-5 text-white" />
-        </div>
-        <div>
-          <span className="text-purple-400 text-xs font-medium uppercase tracking-wider">Copilot</span>
-          <p className="text-gray-300 text-sm" data-testid="text-copilot-history">
-            "{copilotMessage}"
-          </p>
-        </div>
-      </div>
+      {/* AI Copilot Message */}
+      <AICopilotMessage context="history" />
 
       <Tabs defaultValue="earnings" className="w-full">
         <TabsList className="grid w-full grid-cols-2 mb-4">

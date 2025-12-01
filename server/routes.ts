@@ -25,6 +25,7 @@ import {
   type UserProfile,
   type CpaNetwork,
 } from "@shared/schema";
+import { getCopilotAdvice, type CopilotContext } from "./gemini";
 
 // Get IP address from request
 function getClientIP(req: Request): string {
@@ -783,6 +784,68 @@ export async function registerRoutes(
     } catch (error) {
       console.error('Error processing in-app reward:', error);
       res.status(500).json({ error: 'Failed to process reward' });
+    }
+  });
+
+  // ==================== AI Copilot Routes ====================
+  
+  // Rate limiting for Copilot API (1 request per 10 seconds per user)
+  const copilotRateLimits = new Map<number, number>();
+  const COPILOT_COOLDOWN_MS = 10000;
+
+  const VALID_CONTEXTS = ['dashboard', 'offers', 'withdraw', 'history', 'referral'] as const;
+  type ValidContext = typeof VALID_CONTEXTS[number];
+
+  app.post('/api/copilot/advice', requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = (req as any).user;
+      const { context } = req.body;
+
+      // Validate context
+      const validatedContext: ValidContext = VALID_CONTEXTS.includes(context) 
+        ? context 
+        : 'dashboard';
+
+      // Rate limiting check
+      const lastRequest = copilotRateLimits.get(user.id);
+      const now = Date.now();
+      
+      if (lastRequest && (now - lastRequest) < COPILOT_COOLDOWN_MS) {
+        return res.status(429).json({ 
+          error: 'Too many requests',
+          waitSeconds: Math.ceil((COPILOT_COOLDOWN_MS - (now - lastRequest)) / 1000)
+        });
+      }
+      
+      copilotRateLimits.set(user.id, now);
+
+      // Build context for Gemini
+      const effectiveCountry = user.countryCode || 'DEFAULT';
+      const tier = getTierForCountry(effectiveCountry);
+      
+      // Get recent activity summary
+      const recentLeads = await storage.getLeadsByUserId(user.id, 3);
+      const recentActivity = recentLeads.length > 0 
+        ? `Completed ${recentLeads.length} offers recently` 
+        : 'No recent offer completions';
+
+      const copilotContext: CopilotContext = {
+        points: user.pointsBalance,
+        tier,
+        context: validatedContext,
+        recentActivity,
+        userName: user.firstName,
+      };
+
+      const advice = await getCopilotAdvice(copilotContext);
+      
+      res.json({ 
+        message: advice,
+        context: copilotContext.context,
+      });
+    } catch (error) {
+      console.error('Copilot API error:', error);
+      res.status(500).json({ error: 'Failed to get advice' });
     }
   });
 

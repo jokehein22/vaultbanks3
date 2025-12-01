@@ -12,8 +12,8 @@ import {
 } from "lucide-react";
 import type { UserProfile } from "@shared/schema";
 import { formatDistanceToNow } from "date-fns";
-import { CopilotMessages, getTimeOfDay, getDashboardMessage, getRandomTip } from "@/lib/copilot";
-import { useState, useEffect } from "react";
+import { CopilotMessages, getTimeOfDay, getDashboardMessage } from "@/lib/copilot";
+import { AICopilotMessage } from "@/components/CopilotMessage";
 
 interface DashboardProps {
   user: UserProfile | null;
@@ -70,11 +70,6 @@ function getLastEarnText(lastLeadTime: string | null): string {
 }
 
 export function Dashboard({ user, isLoading, onStartOffer }: DashboardProps) {
-  const [copilotTip, setCopilotTip] = useState("");
-  
-  useEffect(() => {
-    setCopilotTip(getRandomTip());
-  }, []);
 
   if (isLoading) {
     return <DashboardSkeleton />;
@@ -114,24 +109,8 @@ export function Dashboard({ user, isLoading, onStartOffer }: DashboardProps) {
         <span className="text-xs text-muted-foreground tracking-wider uppercase">vaultbanks</span>
       </div>
 
-      {/* Copilot Tip Banner */}
-      {copilotTip && (
-        <div className="copilot-tip-banner rounded-xl p-4 bg-purple-500/10 border border-purple-500/20">
-          <div className="flex items-start gap-3">
-            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-500 to-purple-700 flex items-center justify-center flex-shrink-0">
-              <Sparkles className="w-4 h-4 text-white" />
-            </div>
-            <div className="flex-1">
-              <span className="text-purple-400 text-xs font-medium uppercase tracking-wider">
-                Copilot
-              </span>
-              <p className="text-gray-300 text-sm leading-relaxed mt-1" data-testid="text-copilot-tip">
-                "{copilotTip}"
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* AI Copilot Message */}
+      <AICopilotMessage context="dashboard" />
 
       {/* Greeting Card */}
       <Card className="relative overflow-hidden p-6 vault-card border-primary/20">
