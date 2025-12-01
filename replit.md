@@ -61,15 +61,44 @@ VaultBanks is a standalone web application that allows users to earn points by c
 1. **User Profile & Balance** - Dashboard showing points, USD value, tier, and stats
 2. **Offer Wall** - 10 CPA offers with click tracking and smart links
 3. **Ad Rewards** - Watch Ad (+20 pts) and Visit & Earn popup (+30 pts)
-4. **Geo-Based Payouts**:
+4. **Steps Progression System** - Gamified 10-step daily flow with SmartLinks (see below)
+5. **Geo-Based Payouts**:
    - Tier 1 (US, CA, GB, AU, etc.): 2000 pts = $20
    - Tier 2 (EU, LATAM, etc.): 2000 pts = $10
    - Tier 3 (CN, IN, and rest of world): 2000 pts = $2.50
-5. **Withdrawal System** - Minimum 2000 points, bank info collection
-6. **CPA Postback** - `/api/postback` endpoint for network callbacks
-7. **Referral System** - 10% bonus on referee earnings, signup bonuses
-8. **Multi-CPA Network Support** - Network-specific secrets, payout multipliers
-9. **Wise API Integration** - Automated withdrawal processing via Wise
+6. **Withdrawal System** - Minimum 2000 points, bank info collection
+7. **CPA Postback** - `/api/postback` endpoint for network callbacks
+8. **Referral System** - 10% bonus on referee earnings, signup bonuses
+9. **Multi-CPA Network Support** - Network-specific secrets, payout multipliers
+10. **Wise API Integration** - Automated withdrawal processing via Wise
+
+## Steps Progression System
+A gamified daily earning system with sequential unlocking and SmartLink integration:
+
+### Features
+- **Daily Limit**: 10 steps per day, resets at midnight UTC
+- **Sequential Unlocking**: Must complete step N before accessing step N+1
+- **Timer System**: 20-40 second random timer per step
+- **SmartLink Integration**: Opens external SmartLink in new tab for each step
+- **Postback Rewards**: CPA networks can send rewards via postback with step_ prefix click IDs
+
+### Step Statuses
+- `locked` - Previous steps not completed
+- `available` - Ready to start
+- `pending` - SmartLink opened, timer running
+- `timer_complete` - Timer finished, awaiting postback
+- `rewarded` - Postback received, points awarded
+
+### API Endpoints
+- `GET /api/steps/progress` - Get daily progress with all step statuses
+- `POST /api/open_step` - Start a step (opens SmartLink, starts timer)
+- `POST /api/steps/complete-timer` - Complete timer and advance to next step
+
+### Security
+- Server-side timer validation (with 5-second grace period)
+- Unique click_id generation with step_ prefix for postback tracking
+- Duplicate postback prevention per click_id
+- Sequential step enforcement on backend
 
 ## Security Features
 - **Postback Duplicate Prevention**: Each click_id can only be converted once
@@ -141,6 +170,8 @@ VaultBanks is a standalone web application that allows users to earn points by c
 - `inapp_rewards` - In-app ad session rewards
 - `cpa_networks` - Multi-network configuration
 - `referrals` - Referral tracking
+- `stepsRuns` - Daily steps progress (userId, runDateUtc, currentStep, completedSteps)
+- `stepClicks` - Individual step attempts (runId, stepNumber, clickId, status, timerEndAt)
 
 ## Development
 - Run `npm run dev` to start the app
@@ -154,7 +185,7 @@ VaultBanks is a standalone web application that allows users to earn points by c
 - VB circular badge logo with neon gradient
 - Soft cards with rounded corners and subtle glow
 - Mobile-first responsive design
-- Bottom navigation with 5 tabs (Home, Offers, Invite, History, Wallet)
+- Bottom navigation with 6 tabs (Home, Steps, Offers, Invite, History, Wallet)
 
 ### UI Components
 - **Dashboard**: VB badge logo, personalized greeting with wave emoji, points balance, payout rate info
