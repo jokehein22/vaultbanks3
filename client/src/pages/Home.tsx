@@ -7,6 +7,7 @@ import { OfferWall } from "@/components/OfferWall";
 import { WithdrawForm } from "@/components/WithdrawForm";
 import { History } from "@/components/History";
 import { Referral } from "@/components/Referral";
+import { HelpFAQ } from "@/components/HelpFAQ";
 import { Navigation, type TabType } from "@/components/Navigation";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { 
@@ -224,11 +225,14 @@ export default function Home() {
     switch (activeTab) {
       case 'home':
         return (
-          <Dashboard 
-            user={user || null} 
-            isLoading={userLoading}
-            onStartOffer={handleDashboardStartOffer}
-          />
+          <div className="space-y-6">
+            <Dashboard 
+              user={user || null} 
+              isLoading={userLoading}
+              onStartOffer={handleDashboardStartOffer}
+            />
+            <HelpFAQ />
+          </div>
         );
       case 'offers':
         return (
