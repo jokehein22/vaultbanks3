@@ -362,6 +362,107 @@ export async function registerRoutes(
         return res.status(400).json({ error: 'click_id required' });
       }
 
+      // Check if this is a Steps progression postback
+      if (click_id.startsWith('step_')) {
+        // Handle step-based postback
+        const stepClick = await storage.getStepClickByClickId(click_id);
+        if (!stepClick) {
+          return res.status(404).json({ error: 'Step click not found' });
+        }
+
+        // Check if already rewarded
+        if (stepClick.status === 'rewarded') {
+          return res.json({
+            success: false,
+            error: 'Step already rewarded',
+            stepNumber: stepClick.stepNumber
+          });
+        }
+
+        const user = await storage.getUserById(stepClick.userId);
+        if (!user) {
+          return res.status(404).json({ error: 'User not found' });
+        }
+
+        // Calculate points based on payout or use base points
+        const userCountry = countryCode || user.countryCode || 'US';
+        let pointsAwarded = STEP_BASE_POINTS;
+        let payoutUsd = 0;
+
+        if (payout) {
+          payoutUsd = parseFloat(payout);
+          const payoutRate = getPayoutRate(userCountry);
+          const baseRate = payoutRate.usd / payoutRate.points;
+          pointsAwarded = Math.floor(payoutUsd / baseRate);
+        }
+
+        // Apply network multiplier if provided
+        if (network && network.basePayoutMultiplier !== 1.0) {
+          pointsAwarded = Math.floor(pointsAwarded * network.basePayoutMultiplier);
+        }
+
+        // Update step click as rewarded
+        await storage.updateStepClick(stepClick.id, {
+          status: 'rewarded',
+          pointsAwarded,
+          rewardedAt: new Date(),
+        });
+
+        // Award points to user
+        const newBalance = user.pointsBalance + pointsAwarded;
+        await storage.updateUser(user.id, {
+          pointsBalance: newBalance,
+          lifetimeLeads: user.lifetimeLeads + 1,
+          lastLeadTime: new Date(),
+        });
+
+        // Handle referral bonus
+        let referralBonusAwarded = 0;
+        if (user.referredBy) {
+          referralBonusAwarded = Math.floor(pointsAwarded * REFERRAL_BONUS_PERCENT / 100);
+          if (referralBonusAwarded > 0) {
+            const referrer = await storage.getUserById(user.referredBy);
+            if (referrer) {
+              await storage.updateUser(referrer.id, {
+                pointsBalance: referrer.pointsBalance + referralBonusAwarded,
+                referralEarnings: (referrer.referralEarnings || 0) + referralBonusAwarded,
+              });
+              
+              const referral = await storage.getReferralByRefereeId(user.id);
+              if (referral) {
+                await storage.addReferralBonusPoints(referral.id, referralBonusAwarded);
+              }
+            }
+          }
+        }
+
+        // Create a lead record for tracking
+        const today = new Date().toISOString().split('T')[0];
+        const usdEstimate = pointsToUsd(pointsAwarded, userCountry);
+        await storage.createLead({
+          userId: user.id,
+          offerId: null, // Steps don't have offer IDs
+          networkId: network?.id || null,
+          clickId: click_id,
+          countryCode: userCountry,
+          pointsAwarded,
+          usdEstimateAtAward: usdEstimate,
+          payoutUsd: payoutUsd || null,
+          status: status || 'approved',
+          createdDay: today,
+        });
+
+        return res.json({
+          success: true,
+          type: 'step',
+          stepNumber: stepClick.stepNumber,
+          pointsAdded: pointsAwarded,
+          newBalance,
+          referralBonusAwarded,
+        });
+      }
+
+      // Standard offer click handling
       const click = await storage.getClickByClickId(click_id);
       if (!click) {
         return res.status(404).json({ error: 'Click not found' });
