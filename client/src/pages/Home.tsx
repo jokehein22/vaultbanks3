@@ -70,7 +70,7 @@ export default function Home() {
   const startOfferMutation = useMutation({
     mutationFn: async (offerId: number) => {
       const response = await apiRequest('POST', '/api/click', { offerId });
-      return response as unknown as ClickResponse;
+      return await response.json() as ClickResponse;
     },
     onError: (error: Error) => {
       toast({
@@ -85,7 +85,7 @@ export default function Home() {
   const withdrawMutation = useMutation({
     mutationFn: async (data: { pointsToWithdraw: number; bankInfoSummary: string }) => {
       const response = await apiRequest('POST', '/api/withdraw', data);
-      return response as unknown as WithdrawResponse;
+      return await response.json() as WithdrawResponse;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/me'] });
