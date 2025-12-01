@@ -358,4 +358,78 @@
     background: linear-gradient(135deg, hsl(250 80% 60%) 0%, hsl(280 70% 60%) 100%);
     box-shadow: 0 0 20px rgba(139, 92, 246, 0.4);
   }
+
+  /* VaultBanks Auth Page Styles */
+  .vaultbanks-logo {
+    background: linear-gradient(135deg, #8B5CF6 0%, #A855F7 50%, #C084FC 100%);
+    box-shadow: 0 0 25px rgba(168, 85, 247, 0.6);
+  }
+
+  .vault-tagline-gradient {
+    background: linear-gradient(135deg, #E879F9 0%, #A855F7 50%, #8B5CF6 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .vault-auth-card {
+    background: rgba(15, 15, 25, 0.85);
+    border: 1px solid rgba(168, 85, 247, 0.3);
+    box-shadow: 0 0 40px rgba(168, 85, 247, 0.15), 
+                0 4px 20px rgba(0, 0, 0, 0.4),
+                inset 0 0 60px rgba(168, 85, 247, 0.03);
+    backdrop-filter: blur(10px);
+  }
+
+  .vault-input {
+    background: rgba(20, 20, 35, 0.9) !important;
+    border: 1px solid rgba(168, 85, 247, 0.25) !important;
+    color: white !important;
+    transition: all 0.2s ease;
+  }
+
+  .vault-input:focus {
+    border-color: rgba(168, 85, 247, 0.6) !important;
+    box-shadow: 0 0 15px rgba(168, 85, 247, 0.25) !important;
+    outline: none !important;
+  }
+
+  .vault-input::placeholder {
+    color: rgba(156, 163, 175, 0.6);
+  }
+
+  .vault-button {
+    background: linear-gradient(135deg, #8B5CF6 0%, #A855F7 50%, #7C3AED 100%);
+    border: 1px solid rgba(168, 85, 247, 0.5);
+    color: white;
+    box-shadow: 0 0 20px rgba(168, 85, 247, 0.35);
+    transition: all 0.3s ease;
+  }
+
+  .vault-button:hover:not(:disabled) {
+    background: linear-gradient(135deg, #9D6CF8 0%, #B366F8 50%, #8D4BEE 100%);
+    box-shadow: 0 0 30px rgba(168, 85, 247, 0.5);
+    transform: translateY(-1px);
+  }
+
+  .vault-button:active:not(:disabled) {
+    transform: translateY(0);
+  }
+
+  .vault-button:disabled {
+    opacity: 0.7;
+    cursor: not-allowed;
+  }
+
+  /* Neon button (legacy - for other parts of app) */
+  .neon-button {
+    background: linear-gradient(135deg, #8B5CF6 0%, #A855F7 100%);
+    border: 1px solid rgba(168, 85, 247, 0.5);
+    box-shadow: 0 0 15px rgba(168, 85, 247, 0.3);
+    transition: all 0.3s ease;
+  }
+
+  .neon-button:hover:not(:disabled) {
+    box-shadow: 0 0 25px rgba(168, 85, 247, 0.5);
+  }
 }

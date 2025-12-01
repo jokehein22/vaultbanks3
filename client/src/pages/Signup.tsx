@@ -7,7 +7,6 @@ import { z } from "zod";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card } from "@/components/ui/card";
 import {
   Form,
   FormControl,
@@ -17,8 +16,9 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Mail, Lock, User, Gift, UserPlus } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Link } from "wouter";
+import vaultBgImage from "@assets/Gemini_Generated_Image_xxqnv9xxqnv9xxqn_1764572639869.png";
 
 const signupSchema = z.object({
   firstName: z.string().min(1, "Name is required").max(50, "Name too long"),
@@ -33,7 +33,6 @@ export default function Signup() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   
-  // Get referral code from URL if present
   const searchParams = new URLSearchParams(window.location.search);
   const refCode = searchParams.get('ref') || '';
 
@@ -79,19 +78,40 @@ export default function Signup() {
   };
 
   return (
-    <div className="min-h-screen vault-bg-animated flex items-center justify-center p-4">
-      <div className="w-full max-w-md space-y-6">
-        <div className="text-center space-y-2">
-          <div className="w-16 h-16 rounded-full vb-logo flex items-center justify-center mx-auto mb-4">
-            <span className="text-white font-bold text-xl">VB</span>
+    <div 
+      className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden"
+      style={{
+        backgroundImage: `url(${vaultBgImage})`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        backgroundRepeat: 'no-repeat',
+      }}
+    >
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+      
+      <div className="w-full max-w-md space-y-6 relative z-10">
+        <div className="text-center space-y-4">
+          <div className="flex items-center justify-center gap-3 mb-4">
+            <div className="w-12 h-12 rounded-full vaultbanks-logo flex items-center justify-center">
+              <span className="text-white font-bold text-lg">V</span>
+            </div>
+            <h1 className="text-3xl font-bold text-white tracking-tight">
+              Vault<span className="text-purple-400">Banks</span>
+            </h1>
           </div>
-          <h1 className="text-2xl font-bold neon-text-gradient">Join VaultBanks</h1>
-          <p className="text-muted-foreground text-sm">
-            Create your account and start earning today
-          </p>
+          
+          <div className="space-y-2">
+            <h2 className="text-2xl md:text-3xl font-bold vault-tagline-gradient leading-tight">
+              Freedom Isn't Given.
+              <br />
+              It's Taken.
+            </h2>
+          </div>
         </div>
 
-        <Card className="vault-card p-6">
+        <div className="vault-auth-card p-6 rounded-2xl">
+          <h3 className="text-xl font-semibold text-white mb-5">Create Account</h3>
+          
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
               <FormField
@@ -99,17 +119,14 @@ export default function Signup() {
                 name="firstName"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Your Name</FormLabel>
+                    <FormLabel className="text-gray-300 text-sm">Your Name</FormLabel>
                     <FormControl>
-                      <div className="relative">
-                        <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input
-                          placeholder="John"
-                          className="pl-10"
-                          data-testid="input-name"
-                          {...field}
-                        />
-                      </div>
+                      <Input
+                        placeholder="John"
+                        className="vault-input h-12"
+                        data-testid="input-name"
+                        {...field}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -121,18 +138,15 @@ export default function Signup() {
                 name="email"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Email</FormLabel>
+                    <FormLabel className="text-gray-300 text-sm">Email</FormLabel>
                     <FormControl>
-                      <div className="relative">
-                        <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input
-                          type="email"
-                          placeholder="you@example.com"
-                          className="pl-10"
-                          data-testid="input-email"
-                          {...field}
-                        />
-                      </div>
+                      <Input
+                        type="email"
+                        placeholder="you@example.com"
+                        className="vault-input h-12"
+                        data-testid="input-email"
+                        {...field}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -144,18 +158,15 @@ export default function Signup() {
                 name="password"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Password</FormLabel>
+                    <FormLabel className="text-gray-300 text-sm">Password</FormLabel>
                     <FormControl>
-                      <div className="relative">
-                        <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input
-                          type="password"
-                          placeholder="At least 6 characters"
-                          className="pl-10"
-                          data-testid="input-password"
-                          {...field}
-                        />
-                      </div>
+                      <Input
+                        type="password"
+                        placeholder="At least 6 characters"
+                        className="vault-input h-12"
+                        data-testid="input-password"
+                        {...field}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -167,17 +178,14 @@ export default function Signup() {
                 name="referralCode"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Referral Code (optional)</FormLabel>
+                    <FormLabel className="text-gray-300 text-sm">Referral Code (optional)</FormLabel>
                     <FormControl>
-                      <div className="relative">
-                        <Gift className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input
-                          placeholder="Enter referral code"
-                          className="pl-10"
-                          data-testid="input-referral"
-                          {...field}
-                        />
-                      </div>
+                      <Input
+                        placeholder="Enter referral code"
+                        className="vault-input h-12"
+                        data-testid="input-referral"
+                        {...field}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -186,29 +194,26 @@ export default function Signup() {
 
               <Button
                 type="submit"
-                className="w-full neon-button"
+                className="w-full vault-button h-12 text-base font-semibold mt-2"
                 disabled={signupMutation.isPending}
                 data-testid="button-signup"
               >
                 {signupMutation.isPending ? (
                   <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    <Loader2 className="mr-2 h-5 w-5 animate-spin" />
                     Creating account...
                   </>
                 ) : (
-                  <>
-                    <UserPlus className="mr-2 h-4 w-4" />
-                    Create Account
-                  </>
+                  "Get Started"
                 )}
               </Button>
             </form>
           </Form>
-        </Card>
+        </div>
 
-        <p className="text-center text-sm text-muted-foreground">
+        <p className="text-center text-sm text-gray-400">
           Already have an account?{" "}
-          <Link href="/login" className="text-blue-400 hover:underline" data-testid="link-login">
+          <Link href="/login" className="text-purple-400 hover:text-purple-300 font-medium" data-testid="link-login">
             Sign in
           </Link>
         </p>
