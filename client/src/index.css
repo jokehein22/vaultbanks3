@@ -438,6 +438,23 @@
     background: linear-gradient(180deg, #0d0d15 0%, #1a1025 50%, #0d0d15 100%);
   }
 
+  .vault-bg-overlay::before {
+    content: '';
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: linear-gradient(135deg, rgba(0, 0, 0, 0.7) 0%, rgba(20, 10, 30, 0.6) 50%, rgba(0, 0, 0, 0.75) 100%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .vault-bg-overlay > * {
+    position: relative;
+    z-index: 1;
+  }
+
   .vault-hero-card {
     background: linear-gradient(135deg, rgba(25, 20, 40, 0.9) 0%, rgba(15, 15, 25, 0.95) 100%);
     border: 1px solid rgba(168, 85, 247, 0.2);

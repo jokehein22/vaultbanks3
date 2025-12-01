@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useLocation } from "wouter";
 import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -16,8 +15,9 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, ChevronRight, Menu } from "lucide-react";
+import { Loader2, ChevronRight } from "lucide-react";
 import { Link } from "wouter";
+import vaultBgImage from "@assets/Gemini_Generated_Image_xxqnv9xxqnv9xxqn_1764575445766.png";
 
 const loginSchema = z.object({
   email: z.string().email("Please enter a valid email"),
@@ -66,9 +66,18 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen vault-landing-bg overflow-auto">
+    <div 
+      className="min-h-screen overflow-auto vault-bg-overlay"
+      style={{
+        backgroundImage: `url(${vaultBgImage})`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        backgroundRepeat: 'no-repeat',
+        backgroundAttachment: 'fixed',
+      }}
+    >
       {/* Top Navigation */}
-      <nav className="flex items-center justify-between px-6 py-4 border-b border-purple-900/30">
+      <nav className="flex items-center justify-between px-6 py-4 border-b border-purple-900/30 backdrop-blur-sm bg-black/20">
         <div className="flex items-center gap-2">
           <div className="w-10 h-10 rounded-full vaultbanks-logo flex items-center justify-center">
             <span className="text-white font-bold text-sm">V</span>
@@ -80,14 +89,9 @@ export default function Login() {
         
         <div className="hidden md:flex items-center gap-8">
           <span className="text-white font-medium border-b-2 border-purple-500 pb-1">Dashboard</span>
-          <span className="text-gray-400 hover:text-white cursor-pointer transition-colors">Accounts</span>
-          <span className="text-gray-400 hover:text-white cursor-pointer transition-colors">Settings</span>
         </div>
         
-        <button className="text-gray-400 hover:text-white md:hidden">
-          <Menu className="w-6 h-6" />
-        </button>
-        <div className="hidden md:block w-8" />
+        <div className="w-8" />
       </nav>
 
       {/* Main Content */}
