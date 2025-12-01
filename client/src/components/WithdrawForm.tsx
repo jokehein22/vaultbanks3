@@ -37,12 +37,14 @@ import {
   CreditCard,
   Trash2,
   Check,
-  ShieldCheck
+  ShieldCheck,
+  Sparkles
 } from "lucide-react";
 import { MINIMUM_WITHDRAWAL_POINTS } from "@shared/schema";
 import type { UserProfile, WithdrawResponse } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { CopilotMessages } from "@/lib/copilot";
 
 const withdrawFormSchema = z.object({
   pointsToWithdraw: z.number()
@@ -342,6 +344,19 @@ export function WithdrawForm({ user, onWithdraw, isPending }: WithdrawFormProps)
 
   return (
     <div className="space-y-4">
+      {/* Copilot Header */}
+      <div className="flex items-center gap-3 p-4 rounded-xl bg-purple-500/10 border border-purple-500/20">
+        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-purple-700 flex items-center justify-center flex-shrink-0">
+          <Sparkles className="w-5 h-5 text-white" />
+        </div>
+        <div>
+          <span className="text-purple-400 text-xs font-medium uppercase tracking-wider">Copilot</span>
+          <p className="text-gray-300 text-sm" data-testid="text-copilot-withdraw">
+            "{CopilotMessages.withdrawal.ready}"
+          </p>
+        </div>
+      </div>
+
       {/* Balance & Rate Info */}
       <Card className="p-4 vault-card border-purple-500/20">
         <div className="flex items-center justify-between mb-3">

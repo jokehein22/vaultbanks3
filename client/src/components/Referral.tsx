@@ -14,9 +14,11 @@ import {
   Copy, 
   Share2, 
   CheckCircle2, 
-  Coins
+  Coins,
+  Sparkles
 } from "lucide-react";
 import { REFERRAL_BONUS_PERCENT, REFERRAL_SIGNUP_BONUS } from "@shared/schema";
+import { CopilotMessages } from "@/lib/copilot";
 
 interface ReferralStats {
   totalReferrals: number;
@@ -137,8 +139,23 @@ export function Referral() {
     );
   }
 
+  const hasReferrals = (stats?.totalReferrals || 0) > 0;
+
   return (
     <div className="space-y-4">
+      {/* Copilot Header */}
+      <div className="flex items-center gap-3 p-4 rounded-xl bg-purple-500/10 border border-purple-500/20">
+        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-purple-700 flex items-center justify-center flex-shrink-0">
+          <Sparkles className="w-5 h-5 text-white" />
+        </div>
+        <div>
+          <span className="text-purple-400 text-xs font-medium uppercase tracking-wider">Copilot</span>
+          <p className="text-gray-300 text-sm" data-testid="text-copilot-referral">
+            "{hasReferrals ? CopilotMessages.referral.earning : CopilotMessages.referral.share}"
+          </p>
+        </div>
+      </div>
+
       <Card className="vault-card">
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-lg">

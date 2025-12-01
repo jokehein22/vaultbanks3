@@ -12,10 +12,11 @@ import {
   History as HistoryIcon,
   Wallet,
   RefreshCw,
-  AlertCircle
+  Sparkles
 } from "lucide-react";
 import type { Lead, Withdrawal } from "@shared/schema";
 import { formatDistanceToNow, format } from "date-fns";
+import { CopilotMessages } from "@/lib/copilot";
 
 function getFriendlyTimeAgo(dateValue: string | Date | null | undefined): string {
   if (!dateValue) return 'Recently';
@@ -105,27 +106,47 @@ export function History({ leads, withdrawals, isLoading }: HistoryProps) {
     return <HistorySkeleton />;
   }
 
+  const hasSomeHistory = leads.length > 0 || withdrawals.length > 0;
+  const copilotMessage = hasSomeHistory 
+    ? "You're building something. One task at a time. That's real progress."
+    : "No completions yet. Your first one's waiting.";
+
   return (
-    <Tabs defaultValue="earnings" className="w-full">
-      <TabsList className="grid w-full grid-cols-2 mb-4">
-        <TabsTrigger value="earnings" className="flex items-center gap-2" data-testid="tab-earnings">
-          <Coins className="w-4 h-4" />
-          Earnings
-        </TabsTrigger>
-        <TabsTrigger value="withdrawals" className="flex items-center gap-2" data-testid="tab-withdrawals">
-          <Wallet className="w-4 h-4" />
-          Withdrawals
-        </TabsTrigger>
-      </TabsList>
+    <div className="space-y-4">
+      {/* Copilot Header */}
+      <div className="flex items-center gap-3 p-4 rounded-xl bg-purple-500/10 border border-purple-500/20">
+        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-purple-700 flex items-center justify-center flex-shrink-0">
+          <Sparkles className="w-5 h-5 text-white" />
+        </div>
+        <div>
+          <span className="text-purple-400 text-xs font-medium uppercase tracking-wider">Copilot</span>
+          <p className="text-gray-300 text-sm" data-testid="text-copilot-history">
+            "{copilotMessage}"
+          </p>
+        </div>
+      </div>
 
-      <TabsContent value="earnings" className="mt-0">
-        <EarningsHistory leads={leads} />
-      </TabsContent>
+      <Tabs defaultValue="earnings" className="w-full">
+        <TabsList className="grid w-full grid-cols-2 mb-4">
+          <TabsTrigger value="earnings" className="flex items-center gap-2" data-testid="tab-earnings">
+            <Coins className="w-4 h-4" />
+            Earnings
+          </TabsTrigger>
+          <TabsTrigger value="withdrawals" className="flex items-center gap-2" data-testid="tab-withdrawals">
+            <Wallet className="w-4 h-4" />
+            Withdrawals
+          </TabsTrigger>
+        </TabsList>
 
-      <TabsContent value="withdrawals" className="mt-0">
-        <WithdrawalsHistory withdrawals={withdrawals} />
-      </TabsContent>
-    </Tabs>
+        <TabsContent value="earnings" className="mt-0">
+          <EarningsHistory leads={leads} />
+        </TabsContent>
+
+        <TabsContent value="withdrawals" className="mt-0">
+          <WithdrawalsHistory withdrawals={withdrawals} />
+        </TabsContent>
+      </Tabs>
+    </div>
   );
 }
 
@@ -136,9 +157,9 @@ function EarningsHistory({ leads }: { leads: Lead[] }) {
         <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
           <HistoryIcon className="w-8 h-8 text-muted-foreground" />
         </div>
-        <h3 className="font-semibold mb-1">No Earnings Yet</h3>
+        <h3 className="font-semibold mb-1">{CopilotMessages.empty.noLeads}</h3>
         <p className="text-sm text-muted-foreground">
-          Complete offers to start earning points!
+          {CopilotMessages.onboarding.firstOffer}
         </p>
       </Card>
     );
@@ -198,9 +219,9 @@ function WithdrawalsHistory({ withdrawals }: { withdrawals: Withdrawal[] }) {
         <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
           <Wallet className="w-8 h-8 text-muted-foreground" />
         </div>
-        <h3 className="font-semibold mb-1">No Withdrawals Yet</h3>
+        <h3 className="font-semibold mb-1">{CopilotMessages.empty.noWithdrawals}</h3>
         <p className="text-sm text-muted-foreground">
-          Earn 2,000+ points to make your first withdrawal.
+          2,000 points unlocks your first cashout.
         </p>
       </Card>
     );
