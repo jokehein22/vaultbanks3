@@ -8,10 +8,12 @@ import {
   Clock, 
   Globe,
   Zap,
-  AlertCircle
+  Sparkles
 } from "lucide-react";
 import type { UserProfile } from "@shared/schema";
 import { formatDistanceToNow } from "date-fns";
+import { CopilotMessages, getTimeOfDay, getDashboardMessage, getRandomTip } from "@/lib/copilot";
+import { useState, useEffect } from "react";
 
 interface DashboardProps {
   user: UserProfile | null;
@@ -68,6 +70,12 @@ function getLastEarnText(lastLeadTime: string | null): string {
 }
 
 export function Dashboard({ user, isLoading, onStartOffer }: DashboardProps) {
+  const [copilotTip, setCopilotTip] = useState("");
+  
+  useEffect(() => {
+    setCopilotTip(getRandomTip());
+  }, []);
+
   if (isLoading) {
     return <DashboardSkeleton />;
   }
@@ -86,6 +94,8 @@ export function Dashboard({ user, isLoading, onStartOffer }: DashboardProps) {
   }
 
   const usdValue = user.estimatedUsd;
+  const greeting = CopilotMessages.dashboard.greeting(user.firstName, getTimeOfDay());
+  const statusMessage = getDashboardMessage(user.pointsBalance);
 
   const handleStartOffer = () => {
     onStartOffer();
@@ -104,16 +114,38 @@ export function Dashboard({ user, isLoading, onStartOffer }: DashboardProps) {
         <span className="text-xs text-muted-foreground tracking-wider uppercase">vaultbanks</span>
       </div>
 
+      {/* Copilot Tip Banner */}
+      {copilotTip && (
+        <div className="copilot-tip-banner rounded-xl p-4 bg-purple-500/10 border border-purple-500/20">
+          <div className="flex items-start gap-3">
+            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-500 to-purple-700 flex items-center justify-center flex-shrink-0">
+              <Sparkles className="w-4 h-4 text-white" />
+            </div>
+            <div className="flex-1">
+              <span className="text-purple-400 text-xs font-medium uppercase tracking-wider">
+                Copilot
+              </span>
+              <p className="text-gray-300 text-sm leading-relaxed mt-1" data-testid="text-copilot-tip">
+                "{copilotTip}"
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Greeting Card */}
       <Card className="relative overflow-hidden p-6 vault-card border-primary/20">
         <div className="absolute top-0 right-0 w-40 h-40 neon-gradient-purple opacity-10 blur-3xl rounded-full -translate-y-1/2 translate-x-1/2" />
         
         <div className="relative">
-          {/* Greeting */}
+          {/* Copilot Greeting */}
           <div className="mb-5">
-            <h2 className="text-lg font-medium text-foreground">
-              Hey {user.firstName} <span role="img" aria-label="wave">&#128075;</span>, welcome to VaultBanks.
+            <h2 className="text-lg font-medium text-foreground" data-testid="text-copilot-greeting">
+              {greeting}
             </h2>
+            <p className="text-sm text-muted-foreground mt-1" data-testid="text-copilot-status">
+              {statusMessage}
+            </p>
           </div>
 
           {/* Points Balance */}
@@ -176,17 +208,17 @@ export function Dashboard({ user, isLoading, onStartOffer }: DashboardProps) {
         </div>
       </Card>
 
-      {/* Offer Info Section */}
-      <Card className="p-4 vault-card border-blue-500/20 bg-blue-500/5">
+      {/* Copilot Motivation Card */}
+      <Card className="p-4 vault-card border-purple-500/20 bg-purple-500/5">
         <div className="flex gap-3">
-          <div className="w-10 h-10 rounded-lg neon-gradient-blue flex items-center justify-center flex-shrink-0">
-            <AlertCircle className="w-5 h-5 text-white" />
+          <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-purple-500 to-purple-700 flex items-center justify-center flex-shrink-0">
+            <Sparkles className="w-5 h-5 text-white" />
           </div>
           <div className="space-y-1">
-            <h3 className="font-semibold text-sm">How It Works</h3>
+            <h3 className="font-semibold text-sm">The Move</h3>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Complete the offer fully as instructed. There's a 60-second cooldown between rewards.
-              After approval, your points appear here automatically.
+              {CopilotMessages.offers.available} Complete offers fully. 60-second cooldown between rewards.
+              Points appear automatically after approval.
             </p>
           </div>
         </div>

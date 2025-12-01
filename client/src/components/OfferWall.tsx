@@ -17,9 +17,11 @@ import {
   ExternalLink,
   Loader2,
   Eye,
-  Video
+  Video,
+  Sparkles
 } from "lucide-react";
 import type { Offer } from "@shared/schema";
+import { CopilotMessages } from "@/lib/copilot";
 
 interface OfferWallProps {
   offers: Offer[];
@@ -94,6 +96,19 @@ export function OfferWall({
 
   return (
     <div className="space-y-6">
+      {/* Copilot Header */}
+      <div className="flex items-center gap-3 p-4 rounded-xl bg-purple-500/10 border border-purple-500/20">
+        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-purple-700 flex items-center justify-center flex-shrink-0">
+          <Sparkles className="w-5 h-5 text-white" />
+        </div>
+        <div>
+          <span className="text-purple-400 text-xs font-medium uppercase tracking-wider">Copilot</span>
+          <p className="text-gray-300 text-sm" data-testid="text-copilot-offers">
+            "{CopilotMessages.offers.available}"
+          </p>
+        </div>
+      </div>
+
       {/* Ad Reward Section */}
       <div className="space-y-3">
         <h2 className="text-lg font-semibold flex items-center gap-2">
@@ -109,7 +124,7 @@ export function OfferWall({
                 <Eye className="w-6 h-6 text-white" />
               </div>
               <h3 className="font-semibold text-sm mb-1" data-testid="text-watch-ad-title">Watch Ad</h3>
-              <p className="text-xs text-muted-foreground mb-3">Earn instant points</p>
+              <p className="text-xs text-muted-foreground mb-3">{CopilotMessages.offers.watchAd}</p>
               <Badge variant="outline" className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30 mb-3" data-testid="badge-watch-ad-reward">
                 +20 pts
               </Badge>
@@ -136,7 +151,7 @@ export function OfferWall({
                 <ExternalLink className="w-6 h-6 text-white" />
               </div>
               <h3 className="font-semibold text-sm mb-1" data-testid="text-visit-earn-title">Visit & Earn</h3>
-              <p className="text-xs text-muted-foreground mb-3">Quick popup reward</p>
+              <p className="text-xs text-muted-foreground mb-3">{CopilotMessages.offers.visitEarn}</p>
               <Badge variant="outline" className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30 mb-3" data-testid="badge-visit-earn-reward">
                 +30 pts
               </Badge>
@@ -166,7 +181,7 @@ export function OfferWall({
           Complete Offers
         </h2>
         <p className="text-sm text-muted-foreground">
-          Complete offers to earn points. Points are credited after verification.
+          Each one's a step forward. Points credited after verification.
         </p>
 
         {offers.length === 0 ? (
@@ -174,8 +189,8 @@ export function OfferWall({
             <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
               <Gift className="w-8 h-8 text-muted-foreground" />
             </div>
-            <p className="text-muted-foreground">No offers available right now</p>
-            <p className="text-sm text-muted-foreground mt-1">Check back later for new opportunities</p>
+            <p className="text-muted-foreground">{CopilotMessages.empty.noLeads}</p>
+            <p className="text-sm text-muted-foreground mt-1">New opportunities loading soon.</p>
           </Card>
         ) : (
           <div className="grid grid-cols-2 gap-3">
