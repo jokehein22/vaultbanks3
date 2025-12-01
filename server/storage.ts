@@ -11,6 +11,8 @@ import {
   cpaNetworks,
   referrals,
   bankAccounts,
+  stepsRuns,
+  stepClicks,
   type User,
   type InsertUser,
   type Offer,
@@ -31,6 +33,10 @@ import {
   type InsertReferral,
   type BankAccount,
   type InsertBankAccount,
+  type StepsRun,
+  type InsertStepsRun,
+  type StepClick,
+  type InsertStepClick,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -104,6 +110,16 @@ export interface IStorage {
   createBankAccount(bankAccount: InsertBankAccount): Promise<BankAccount>;
   updateBankAccount(userId: number, data: Partial<BankAccount>): Promise<BankAccount | undefined>;
   deleteBankAccount(userId: number): Promise<boolean>;
+  
+  // Steps Progression
+  getOrCreateTodayStepsRun(userId: number): Promise<StepsRun>;
+  getStepsRunByUserAndDate(userId: number, dateUtc: string): Promise<StepsRun | undefined>;
+  updateStepsRun(id: number, data: Partial<StepsRun>): Promise<StepsRun | undefined>;
+  createStepClick(click: InsertStepClick): Promise<StepClick>;
+  getStepClickByClickId(clickId: string): Promise<StepClick | undefined>;
+  getStepClicksByRunId(runId: number): Promise<StepClick[]>;
+  updateStepClick(id: number, data: Partial<StepClick>): Promise<StepClick | undefined>;
+  getPendingStepClickForUser(userId: number, runId: number): Promise<StepClick | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -534,6 +550,111 @@ export class DatabaseStorage implements IStorage {
       .where(eq(bankAccounts.userId, userId))
       .returning();
     return result.length > 0;
+  }
+
+  // ==================== Steps Progression ====================
+
+  async getOrCreateTodayStepsRun(userId: number): Promise<StepsRun> {
+    const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD in UTC
+    
+    // Try to find existing run for today
+    const [existingRun] = await db
+      .select()
+      .from(stepsRuns)
+      .where(
+        and(
+          eq(stepsRuns.userId, userId),
+          eq(stepsRuns.runDateUtc, today)
+        )
+      );
+    
+    if (existingRun) {
+      return existingRun;
+    }
+    
+    // Create new run for today
+    const [newRun] = await db
+      .insert(stepsRuns)
+      .values({
+        userId,
+        runDateUtc: today,
+        currentStep: 1,
+        completedSteps: 0,
+      })
+      .returning();
+    
+    return newRun;
+  }
+
+  async getStepsRunByUserAndDate(userId: number, dateUtc: string): Promise<StepsRun | undefined> {
+    const [run] = await db
+      .select()
+      .from(stepsRuns)
+      .where(
+        and(
+          eq(stepsRuns.userId, userId),
+          eq(stepsRuns.runDateUtc, dateUtc)
+        )
+      );
+    return run;
+  }
+
+  async updateStepsRun(id: number, data: Partial<StepsRun>): Promise<StepsRun | undefined> {
+    const [updatedRun] = await db
+      .update(stepsRuns)
+      .set(data)
+      .where(eq(stepsRuns.id, id))
+      .returning();
+    return updatedRun;
+  }
+
+  async createStepClick(click: InsertStepClick): Promise<StepClick> {
+    const [newClick] = await db
+      .insert(stepClicks)
+      .values(click)
+      .returning();
+    return newClick;
+  }
+
+  async getStepClickByClickId(clickId: string): Promise<StepClick | undefined> {
+    const [click] = await db
+      .select()
+      .from(stepClicks)
+      .where(eq(stepClicks.clickId, clickId));
+    return click;
+  }
+
+  async getStepClicksByRunId(runId: number): Promise<StepClick[]> {
+    return db
+      .select()
+      .from(stepClicks)
+      .where(eq(stepClicks.runId, runId))
+      .orderBy(stepClicks.stepNumber);
+  }
+
+  async updateStepClick(id: number, data: Partial<StepClick>): Promise<StepClick | undefined> {
+    const [updatedClick] = await db
+      .update(stepClicks)
+      .set(data)
+      .where(eq(stepClicks.id, id))
+      .returning();
+    return updatedClick;
+  }
+
+  async getPendingStepClickForUser(userId: number, runId: number): Promise<StepClick | undefined> {
+    const [click] = await db
+      .select()
+      .from(stepClicks)
+      .where(
+        and(
+          eq(stepClicks.userId, userId),
+          eq(stepClicks.runId, runId),
+          eq(stepClicks.status, 'pending')
+        )
+      )
+      .orderBy(desc(stepClicks.openedAt))
+      .limit(1);
+    return click;
   }
 }
 
