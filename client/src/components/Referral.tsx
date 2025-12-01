@@ -16,7 +16,6 @@ import {
   CheckCircle2, 
   Coins
 } from "lucide-react";
-import { hapticFeedback } from "@/lib/telegram";
 import { REFERRAL_BONUS_PERCENT, REFERRAL_SIGNUP_BONUS } from "@shared/schema";
 
 interface ReferralStats {
@@ -60,7 +59,6 @@ export function Referral() {
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['/api/me'] });
       queryClient.invalidateQueries({ queryKey: ['/api/referral/stats'] });
-      hapticFeedback('success');
       toast({
         title: "Referral Applied!",
         description: data.message,
@@ -68,7 +66,6 @@ export function Referral() {
       setReferralInput("");
     },
     onError: (error: Error) => {
-      hapticFeedback('error');
       toast({
         title: "Error",
         description: error.message || "Failed to apply referral code",
@@ -83,7 +80,6 @@ export function Referral() {
     try {
       await navigator.clipboard.writeText(referralCode.referralCode);
       setCopied(true);
-      hapticFeedback('success');
       toast({
         title: "Copied!",
         description: "Referral code copied to clipboard",
@@ -109,7 +105,6 @@ export function Referral() {
           title: "VaultBanks Referral",
           text: shareText,
         });
-        hapticFeedback('success');
       } catch {
         handleCopyCode();
       }

@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 import type { UserProfile } from "@shared/schema";
 import { formatDistanceToNow } from "date-fns";
-import { hapticFeedback } from "@/lib/telegram";
 
 interface DashboardProps {
   user: UserProfile | null;
@@ -89,7 +88,6 @@ export function Dashboard({ user, isLoading, onStartOffer }: DashboardProps) {
   const usdValue = user.estimatedUsd;
 
   const handleStartOffer = () => {
-    hapticFeedback('medium');
     onStartOffer();
   };
 

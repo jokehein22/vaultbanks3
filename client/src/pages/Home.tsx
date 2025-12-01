@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -10,12 +10,9 @@ import { Referral } from "@/components/Referral";
 import { HelpFAQ } from "@/components/HelpFAQ";
 import { Navigation, type TabType } from "@/components/Navigation";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { 
-  initTelegramApp, 
-  getInitData, 
-  getCurrentUser,
-  hapticFeedback
-} from "@/lib/telegram";
+import { Button } from "@/components/ui/button";
+import { LogOut } from "lucide-react";
+import { useLocation } from "wouter";
 import type { 
   UserProfile, 
   Offer, 
@@ -25,25 +22,15 @@ import type {
   WithdrawResponse
 } from "@shared/schema";
 
-declare global {
-  interface Window {
-    show_3130840?: (options: { type?: string; ymid?: string; inAppSettings?: object }) => Promise<void>;
-  }
-}
-
 export default function Home() {
   const [activeTab, setActiveTab] = useState<TabType>('home');
   const [adLoading, setAdLoading] = useState(false);
   const [popupLoading, setPopupLoading] = useState(false);
   const { toast } = useToast();
-
-  // Initialize Telegram WebApp
-  useEffect(() => {
-    initTelegramApp();
-  }, []);
+  const [, setLocation] = useLocation();
 
   // Fetch user profile
-  const { data: user, isLoading: userLoading, refetch: refetchUser } = useQuery<UserProfile>({
+  const { data: user, isLoading: userLoading } = useQuery<UserProfile>({
     queryKey: ['/api/me'],
   });
 
@@ -62,17 +49,30 @@ export default function Home() {
     queryKey: ['/api/withdrawals'],
   });
 
+  // Logout mutation
+  const logoutMutation = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest('POST', '/api/auth/logout', {});
+      return response;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/auth/session'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/me'] });
+      toast({
+        title: "Logged Out",
+        description: "See you next time!",
+      });
+      setLocation('/login');
+    },
+  });
+
   // Start offer mutation
   const startOfferMutation = useMutation({
     mutationFn: async (offerId: number) => {
       const response = await apiRequest('POST', '/api/click', { offerId });
       return response as unknown as ClickResponse;
     },
-    onSuccess: () => {
-      hapticFeedback('success');
-    },
     onError: (error: Error) => {
-      hapticFeedback('error');
       toast({
         title: "Error",
         description: error.message || "Failed to start offer",
@@ -90,14 +90,12 @@ export default function Home() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/me'] });
       queryClient.invalidateQueries({ queryKey: ['/api/withdrawals'] });
-      hapticFeedback('success');
       toast({
         title: "Withdrawal Submitted",
         description: "Your withdrawal request has been submitted successfully.",
       });
     },
     onError: (error: Error) => {
-      hapticFeedback('error');
       toast({
         title: "Withdrawal Failed",
         description: error.message || "Failed to process withdrawal",
@@ -114,7 +112,6 @@ export default function Home() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/me'] });
-      hapticFeedback('success');
       toast({
         title: "+30 Points!",
         description: "Popup reward credited to your account.",
@@ -143,65 +140,47 @@ export default function Home() {
     }
   }, [startOfferMutation]);
 
-  // Handle watch ad (rewarded interstitial)
+  // Handle watch ad (rewarded)
   const handleWatchAd = useCallback(async () => {
     setAdLoading(true);
     try {
-      const telegramUser = getCurrentUser();
-      const ymid = `${telegramUser.id}-ad-${Date.now()}`;
+      if (!user) return;
       
-      if (window.show_3130840) {
-        await window.show_3130840({ ymid });
-        // Ad completed - credit points via API
-        await inappRewardMutation.mutateAsync();
-        toast({
-          title: "+20 Points!",
-          description: "Ad reward credited to your account.",
-        });
-      } else {
-        // Fallback for development
-        await inappRewardMutation.mutateAsync();
-        toast({
-          title: "+20 Points!",
-          description: "Ad reward credited (dev mode).",
-        });
-      }
+      // For web app, directly call the API
+      await inappRewardMutation.mutateAsync();
+      toast({
+        title: "+20 Points!",
+        description: "Reward credited to your account.",
+      });
     } catch (error) {
       toast({
-        title: "Ad Failed",
-        description: "Could not load the ad. Please try again.",
+        title: "Reward Failed",
+        description: "Could not process reward. Please try again.",
         variant: "destructive",
       });
     } finally {
       setAdLoading(false);
     }
-  }, [inappRewardMutation, toast]);
+  }, [inappRewardMutation, toast, user]);
 
   // Handle visit & earn (popup)
   const handleVisitEarn = useCallback(async () => {
     setPopupLoading(true);
     try {
-      const telegramUser = getCurrentUser();
-      const ymid = `${telegramUser.id}-popup-${Date.now()}`;
+      if (!user) return;
       
-      if (window.show_3130840) {
-        await window.show_3130840({ type: 'pop', ymid });
-        // Popup completed - credit points via API
-        await rewardedPopupMutation.mutateAsync(ymid);
-      } else {
-        // Fallback for development
-        await rewardedPopupMutation.mutateAsync(ymid);
-      }
+      const ymid = `${user.id}-popup-${Date.now()}`;
+      await rewardedPopupMutation.mutateAsync(ymid);
     } catch (error) {
       toast({
-        title: "Popup Failed",
-        description: "Could not load the popup. Please try again.",
+        title: "Reward Failed",
+        description: "Could not process reward. Please try again.",
         variant: "destructive",
       });
     } finally {
       setPopupLoading(false);
     }
-  }, [rewardedPopupMutation, toast]);
+  }, [rewardedPopupMutation, toast, user]);
 
   // Handle withdrawal
   const handleWithdraw = useCallback(async (data: { pointsToWithdraw: number; bankInfoSummary: string }): Promise<WithdrawResponse | null> => {
@@ -213,10 +192,8 @@ export default function Home() {
     }
   }, [withdrawMutation]);
 
-
-  // Handle start offer from dashboard - navigate to offers tab and start first offer
+  // Handle start offer from dashboard
   const handleDashboardStartOffer = useCallback(() => {
-    hapticFeedback('medium');
     setActiveTab('offers');
   }, []);
 
@@ -284,7 +261,7 @@ export default function Home() {
   return (
     <div className="flex flex-col h-screen vault-bg-animated">
       {/* Header */}
-      <header className="flex items-center justify-between px-4 py-3 border-b border-border/50 bg-background/80 backdrop-blur-md sticky top-0 z-40 safe-top">
+      <header className="flex items-center justify-between px-4 py-3 border-b border-border/50 bg-background/80 backdrop-blur-md sticky top-0 z-40">
         <div className="flex items-center gap-3">
           <div className="w-8 h-8 rounded-full vb-logo flex items-center justify-center">
             <span className="text-white font-bold text-xs">VB</span>
@@ -293,14 +270,25 @@ export default function Home() {
             {getPageTitle()}
           </h1>
         </div>
-        {user && (
-          <div className="flex items-center gap-2 text-sm">
-            <span className="neon-text-gradient font-semibold tabular-nums">
-              {user.pointsBalance.toLocaleString()}
-            </span>
-            <span className="text-muted-foreground">pts</span>
-          </div>
-        )}
+        <div className="flex items-center gap-3">
+          {user && (
+            <div className="flex items-center gap-2 text-sm">
+              <span className="neon-text-gradient font-semibold tabular-nums">
+                {user.pointsBalance.toLocaleString()}
+              </span>
+              <span className="text-muted-foreground">pts</span>
+            </div>
+          )}
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => logoutMutation.mutate()}
+            disabled={logoutMutation.isPending}
+            data-testid="button-logout"
+          >
+            <LogOut className="h-4 w-4" />
+          </Button>
+        </div>
       </header>
 
       {/* Main Content */}

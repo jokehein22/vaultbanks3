@@ -6,7 +6,6 @@ import {
   Wallet,
   Users
 } from "lucide-react";
-import { hapticFeedback } from "@/lib/telegram";
 
 export type TabType = 'home' | 'offers' | 'referrals' | 'history' | 'withdraw';
 
@@ -25,7 +24,6 @@ const NAV_ITEMS: Array<{ id: TabType; label: string; icon: React.ComponentType<{
 
 export function Navigation({ activeTab, onTabChange }: NavigationProps) {
   const handleTabClick = (tab: TabType) => {
-    hapticFeedback('selection');
     onTabChange(tab);
   };
 

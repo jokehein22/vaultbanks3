@@ -35,7 +35,6 @@ import {
 } from "lucide-react";
 import { MINIMUM_WITHDRAWAL_POINTS } from "@shared/schema";
 import type { UserProfile, WithdrawResponse } from "@shared/schema";
-import { hapticFeedback } from "@/lib/telegram";
 
 const withdrawFormSchema = z.object({
   pointsToWithdraw: z.number()
@@ -101,15 +100,12 @@ export function WithdrawForm({ user, onWithdraw, isPending }: WithdrawFormProps)
     : 0;
 
   const handlePresetClick = (amount: number) => {
-    hapticFeedback('selection');
     if (amount <= availablePoints) {
       form.setValue("pointsToWithdraw", amount);
     }
   };
 
   const onSubmit = async (values: WithdrawFormValues) => {
-    hapticFeedback('medium');
-    
     const maskedIban = values.iban.length > 4 
       ? `****${values.iban.slice(-4)}` 
       : values.iban;
@@ -127,7 +123,6 @@ export function WithdrawForm({ user, onWithdraw, isPending }: WithdrawFormProps)
     });
 
     if (result) {
-      hapticFeedback('success');
       setSuccess(result);
       form.reset();
     }

@@ -20,7 +20,6 @@ import {
   Video
 } from "lucide-react";
 import type { Offer } from "@shared/schema";
-import { hapticFeedback } from "@/lib/telegram";
 
 interface OfferWallProps {
   offers: Offer[];
@@ -70,7 +69,6 @@ export function OfferWall({
   const [loadingOfferId, setLoadingOfferId] = useState<number | null>(null);
 
   const handleOfferClick = async (offerId: number) => {
-    hapticFeedback('medium');
     setLoadingOfferId(offerId);
     try {
       const result = await onStartOffer(offerId);
@@ -83,12 +81,10 @@ export function OfferWall({
   };
 
   const handleWatchAd = async () => {
-    hapticFeedback('medium');
     await onWatchAd();
   };
 
   const handleVisitEarn = async () => {
-    hapticFeedback('medium');
     await onVisitEarn();
   };
 

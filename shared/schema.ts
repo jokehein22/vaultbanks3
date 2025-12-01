@@ -81,7 +81,8 @@ export const cpaNetworks = pgTable("cpa_networks", {
 
 export const users = pgTable("users", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
-  telegramId: text("telegram_id").notNull().unique(),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
   firstName: text("first_name").notNull(),
   username: text("username"),
   countryCode: text("country_code"),
@@ -257,7 +258,8 @@ export type InsertReferral = z.infer<typeof insertReferralSchema>;
 // ==================== API RESPONSE TYPES ====================
 
 export interface UserProfile {
-  telegramId: string;
+  id: number;
+  email: string;
   firstName: string;
   countryCode: string | null;
   isCountryDetected: boolean;
@@ -269,6 +271,24 @@ export interface UserProfile {
   payoutRate: { points: number; usd: number };
   recentLeads: Lead[];
   recentWithdrawals: Withdrawal[];
+}
+
+// Auth types
+export interface AuthResponse {
+  user: UserProfile;
+  message: string;
+}
+
+export interface RegisterRequest {
+  email: string;
+  password: string;
+  firstName: string;
+  referralCode?: string;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
 }
 
 export interface ClickResponse {
