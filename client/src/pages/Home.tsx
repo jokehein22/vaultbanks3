@@ -261,39 +261,44 @@ export default function Home() {
   return (
     <div className="flex flex-col h-screen vault-bg-animated">
       {/* Header */}
-      <header className="flex items-center justify-between px-4 py-3 border-b border-border/50 bg-background/80 backdrop-blur-md sticky top-0 z-40">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-full vb-logo flex items-center justify-center">
-            <span className="text-white font-bold text-xs">VB</span>
-          </div>
-          <h1 className="text-lg font-semibold" data-testid="text-page-title">
-            {getPageTitle()}
-          </h1>
-        </div>
-        <div className="flex items-center gap-3">
-          {user && (
-            <div className="flex items-center gap-2 text-sm">
-              <span className="neon-text-gradient font-semibold tabular-nums">
-                {user.pointsBalance.toLocaleString()}
-              </span>
-              <span className="text-muted-foreground">pts</span>
+      <header className="border-b border-border/50 bg-background/80 backdrop-blur-md sticky top-0 z-40">
+        <div className="flex items-center justify-between px-4 md:px-8 py-3 max-w-6xl mx-auto">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full vb-logo flex items-center justify-center">
+              <span className="text-white font-bold text-sm">VB</span>
             </div>
-          )}
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => logoutMutation.mutate()}
-            disabled={logoutMutation.isPending}
-            data-testid="button-logout"
-          >
-            <LogOut className="h-4 w-4" />
-          </Button>
+            <div>
+              <h1 className="text-lg md:text-xl font-semibold" data-testid="text-page-title">
+                {getPageTitle()}
+              </h1>
+              <p className="text-xs text-muted-foreground hidden md:block">Freedom Isn't Given. It's Taken.</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-4">
+            {user && (
+              <div className="flex items-center gap-2 text-sm md:text-base bg-purple-500/10 px-3 py-1.5 rounded-lg border border-purple-500/20">
+                <span className="neon-text-gradient font-semibold tabular-nums">
+                  {user.pointsBalance.toLocaleString()}
+                </span>
+                <span className="text-muted-foreground">pts</span>
+              </div>
+            )}
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => logoutMutation.mutate()}
+              disabled={logoutMutation.isPending}
+              data-testid="button-logout"
+            >
+              <LogOut className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
       </header>
 
       {/* Main Content */}
       <ScrollArea className="flex-1 pb-20">
-        <main className="px-4 py-4 max-w-lg mx-auto">
+        <main className="px-4 md:px-8 py-6 max-w-6xl mx-auto">
           {renderContent()}
         </main>
       </ScrollArea>
