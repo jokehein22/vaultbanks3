@@ -4,6 +4,7 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Dashboard } from "@/components/Dashboard";
 import { OfferWall } from "@/components/OfferWall";
+import { StepsProgress } from "@/components/StepsProgress";
 import { WithdrawForm } from "@/components/WithdrawForm";
 import { History } from "@/components/History";
 import { Referral } from "@/components/Referral";
@@ -211,6 +212,8 @@ export default function Home() {
             <HelpFAQ />
           </div>
         );
+      case 'steps':
+        return <StepsProgress />;
       case 'offers':
         return (
           <OfferWall 
@@ -250,6 +253,7 @@ export default function Home() {
   const getPageTitle = () => {
     switch (activeTab) {
       case 'home': return 'Dashboard';
+      case 'steps': return 'Daily Steps';
       case 'offers': return 'Offer Wall';
       case 'referrals': return 'Invite Friends';
       case 'history': return 'History';

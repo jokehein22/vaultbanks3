@@ -4,10 +4,11 @@ import {
   Gift, 
   History, 
   Wallet,
-  Users
+  Users,
+  Zap
 } from "lucide-react";
 
-export type TabType = 'home' | 'offers' | 'referrals' | 'history' | 'withdraw';
+export type TabType = 'home' | 'steps' | 'offers' | 'referrals' | 'history' | 'withdraw';
 
 interface NavigationProps {
   activeTab: TabType;
@@ -16,6 +17,7 @@ interface NavigationProps {
 
 const NAV_ITEMS: Array<{ id: TabType; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: 'home', label: 'Home', icon: Home },
+  { id: 'steps', label: 'Steps', icon: Zap },
   { id: 'offers', label: 'Offers', icon: Gift },
   { id: 'referrals', label: 'Invite', icon: Users },
   { id: 'history', label: 'History', icon: History },
