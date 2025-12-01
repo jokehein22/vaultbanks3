@@ -177,6 +177,20 @@ export const inappRewards = pgTable("inapp_rewards", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+// Bank accounts for secure payment information storage
+export const bankAccounts = pgTable("bank_accounts", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  userId: integer("user_id").notNull().references(() => users.id).unique(),
+  fullName: text("full_name").notNull(),
+  country: text("country").notNull(),
+  bankName: text("bank_name").notNull(),
+  accountNumber: text("account_number").notNull(),
+  swiftBic: text("swift_bic"),
+  isDefault: boolean("is_default").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
 // ==================== INSERT SCHEMAS ====================
 
 export const insertUserSchema = createInsertSchema(users).omit({
@@ -226,6 +240,12 @@ export const insertReferralSchema = createInsertSchema(referrals).omit({
   createdAt: true,
 });
 
+export const insertBankAccountSchema = createInsertSchema(bankAccounts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 // ==================== TYPES ====================
 
 export type User = typeof users.$inferSelect;
@@ -254,6 +274,9 @@ export type InsertCpaNetwork = z.infer<typeof insertCpaNetworkSchema>;
 
 export type Referral = typeof referrals.$inferSelect;
 export type InsertReferral = z.infer<typeof insertReferralSchema>;
+
+export type BankAccount = typeof bankAccounts.$inferSelect;
+export type InsertBankAccount = z.infer<typeof insertBankAccountSchema>;
 
 // ==================== API RESPONSE TYPES ====================
 

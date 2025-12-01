@@ -10,6 +10,7 @@ import {
   inappRewards,
   cpaNetworks,
   referrals,
+  bankAccounts,
   type User,
   type InsertUser,
   type Offer,
@@ -28,6 +29,8 @@ import {
   type InsertCpaNetwork,
   type Referral,
   type InsertReferral,
+  type BankAccount,
+  type InsertBankAccount,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -95,6 +98,12 @@ export interface IStorage {
   updateReferralBonus(id: number, bonusPoints: number): Promise<Referral | undefined>;
   getReferralByRefereeId(refereeId: number): Promise<Referral | undefined>;
   addReferralBonusPoints(referralId: number, additionalPoints: number): Promise<Referral | undefined>;
+  
+  // Bank Accounts
+  getBankAccountByUserId(userId: number): Promise<BankAccount | undefined>;
+  createBankAccount(bankAccount: InsertBankAccount): Promise<BankAccount>;
+  updateBankAccount(userId: number, data: Partial<BankAccount>): Promise<BankAccount | undefined>;
+  deleteBankAccount(userId: number): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -490,6 +499,41 @@ export class DatabaseStorage implements IStorage {
       .where(eq(referrals.id, referralId))
       .returning();
     return updatedReferral;
+  }
+
+  // ==================== Bank Accounts ====================
+
+  async getBankAccountByUserId(userId: number): Promise<BankAccount | undefined> {
+    const [account] = await db
+      .select()
+      .from(bankAccounts)
+      .where(eq(bankAccounts.userId, userId));
+    return account;
+  }
+
+  async createBankAccount(bankAccount: InsertBankAccount): Promise<BankAccount> {
+    const [newAccount] = await db
+      .insert(bankAccounts)
+      .values(bankAccount)
+      .returning();
+    return newAccount;
+  }
+
+  async updateBankAccount(userId: number, data: Partial<BankAccount>): Promise<BankAccount | undefined> {
+    const [updatedAccount] = await db
+      .update(bankAccounts)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(bankAccounts.userId, userId))
+      .returning();
+    return updatedAccount;
+  }
+
+  async deleteBankAccount(userId: number): Promise<boolean> {
+    const result = await db
+      .delete(bankAccounts)
+      .where(eq(bankAccounts.userId, userId))
+      .returning();
+    return result.length > 0;
   }
 }
 
