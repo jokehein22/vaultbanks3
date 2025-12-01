@@ -109,10 +109,13 @@ export default function Login() {
                 Taken.
               </h1>
               
-              <Link href="/signup">
-                <Button className="vault-get-started-btn text-lg px-8 py-6 rounded-full font-semibold" data-testid="button-get-started">
+              <Link href="/signup" className="inline-block">
+                <button 
+                  className="vault-get-started-btn text-lg px-8 py-6 rounded-full font-semibold cursor-pointer"
+                  data-testid="button-get-started"
+                >
                   Get Started
-                </Button>
+                </button>
               </Link>
             </div>
             

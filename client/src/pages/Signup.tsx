@@ -120,10 +120,13 @@ export default function Signup() {
                 Taken.
               </h1>
               
-              <Link href="/login">
-                <Button className="vault-get-started-btn text-lg px-8 py-6 rounded-full font-semibold" data-testid="button-signin-hero">
+              <Link href="/login" className="inline-block">
+                <button 
+                  className="vault-get-started-btn text-lg px-8 py-6 rounded-full font-semibold cursor-pointer"
+                  data-testid="button-signin-hero"
+                >
                   Sign In
-                </Button>
+                </button>
               </Link>
             </div>
             
