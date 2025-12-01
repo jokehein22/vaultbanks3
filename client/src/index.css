@@ -158,10 +158,14 @@
     overscroll-behavior: none;
   }
 
-  /* Optimized for Telegram Mini App scrolling */
+  /* Allow scrolling for auth pages, Home page uses internal ScrollArea */
   html, body, #root {
-    height: 100%;
-    overflow: hidden;
+    min-height: 100%;
+  }
+  
+  html {
+    overflow-x: hidden;
+    overflow-y: auto;
   }
 
   /* Tabular nums for consistent number display */
