@@ -1,0 +1,164 @@
+ou are an expert full-stack developer specialized in **Telegram Mini Apps, web apps, CPA SmartLink integrations, and reward systems**.
+Your job is to generate a complete **frontend + backend + database logic** for a Mini App called **VaultBanks**.
+
+---
+
+## 🔥 **CORE FEATURES TO BUILD**
+
+### **1. Steps Structure**
+
+Create **10 Steps**, each Step having:
+
+```
+step_id: 1 to 10  
+smartlink: BASE_SMARTLINK_URL + "?step={step_id}&subid={telegram_user_id}"
+```
+
+All Steps use the same SmartLink.
+The CPA network decides the offer automatically based on GEO, device, and ranking.
+
+---
+
+## 🔥 **2. Trick 7 Only — HIDE THE OFFER NATURE**
+
+The app MUST NEVER show the nature of the offer.
+Do NOT reveal:
+
+* the offer content
+* the advertiser
+* required actions
+* landing page behavior
+
+Only show a **calm, simple, neutral flow**:
+
+```
+Step 1 — Tap "Start"
+Step 2 — A page will open
+Step 3 — Interact briefly
+Step 4 — Return here to check your points
+```
+
+This rule is mandatory.
+User should feel safe and not ask questions about the external page.
+
+---
+
+## 🔥 **3. Step Interaction Logic**
+
+When user taps a Step:
+
+1. Immediately open the SmartLink
+2. Start a **20–40 second internal timer**
+3. Mark: `status: "pending"`
+4. Unlock the next Step when timer ends 
+5. Real reward comes only via backend **postback validation**[only if the user complete the offer]
+
+The timer is just UX.
+
+---
+
+## 🔥 **4. Backend Requirements**
+
+Generate all backend endpoints:
+
+### `/open_step`
+
+Input:
+
+```
+user_id
+step_id
+timestamp
+```
+
+### `/postback`
+
+(https://681m2.bemobtrcks.com/postback?cid={clickId}&payout={payout}&status={status})
+
+Input:
+
+```
+subid (user_id)
+step_id
+payout
+```
+
+Backend must:
+
+* Validate the postback
+* Convert payout ➝ points
+* Mark Step as completed
+* Update user balance + history
+
+---
+
+## 🔥 **5. Daily Limit**
+
+Users can complete **maximum 10 Steps per day**.
+Reset automatically at 00:00 UTC.
+
+---
+
+## 🔥 **6. UI Requirements**
+
+Create a clean gamified progression:
+
+```
+Step 1 — Start Now
+Step 2 — Locked
+Step 3 — Locked
+...
+Step 10 — Locked
+```
+
+After completing Step 1:
+
+* Step 2 unlocks
+* Then Step 3
+* Continue sequential flow
+
+Reward feedback must be friendly:
+
+```
++200 Points Added!
+Your balance: 3,200 points
+```
+
+Do NOT reveal the external SmartLink content.
+
+---
+
+## 🔥 **7. Anti-Fraud / Security**
+
+Implement:
+
+* Server-side validation (never trust client)
+* Postback verification
+* Timestamp + repetition protection
+* Daily limits
+* Optional IP/device consistency check
+
+Front-end must not approve rewards.
+
+---
+
+## 🔥 **8. What You Must Output (AI Requirement)**
+
+You must generate:
+
+### ✔ Full production folder structure
+
+### ✔ Frontend code (HTML/CSS/JS)
+### ✔ Backend logic (Node or TypeScript + Express)
+
+### ✔ Database schema 
+
+### ✔ `/postback` endpoint
+
+### ✔ `/open_step` endpoint
+
+### ✔ Reward + points engine
+
+### ✔ Daily progression system
+
+### ✔ Comments explaining key functionalities

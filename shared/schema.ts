@@ -39,6 +39,12 @@ export const MIN_INAPP_REWARD_INTERVAL_SEC = 60;
 export const POPUP_REWARD_POINTS = 30;
 export const INAPP_REWARD_POINTS = 20;
 
+// Steps progression system configuration
+export const MAX_STEPS_PER_DAY = 10;
+export const STEP_TIMER_MIN_SECONDS = 20;
+export const STEP_TIMER_MAX_SECONDS = 40;
+export const STEP_BASE_POINTS = 100; // Base points per step completion
+
 // Referral system configuration
 export const REFERRAL_BONUS_PERCENT = 10; // Referrer gets 10% of referee's lead earnings
 export const REFERRAL_SIGNUP_BONUS = 100; // Bonus points for both referrer and referee on signup
@@ -191,6 +197,33 @@ export const bankAccounts = pgTable("bank_accounts", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
+// Steps progression system - Daily runs tracking
+export const stepsRuns = pgTable("steps_runs", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  runDateUtc: text("run_date_utc").notNull(), // YYYY-MM-DD format for daily tracking
+  currentStep: integer("current_step").notNull().default(1), // Next step to complete (1-10)
+  completedSteps: integer("completed_steps").notNull().default(0), // Number completed today
+  lastOpenedAt: timestamp("last_opened_at"),
+  lastCompletedAt: timestamp("last_completed_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// Steps progression system - Individual step clicks for postback reconciliation
+export const stepClicks = pgTable("step_clicks", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  runId: integer("run_id").notNull().references(() => stepsRuns.id),
+  stepNumber: integer("step_number").notNull(), // 1-10
+  clickId: text("click_id").notNull().unique(), // Unique click ID for postback matching
+  smartlinkUrl: text("smartlink_url").notNull(),
+  status: text("status").notNull().default("pending"), // pending, timer_complete, rewarded
+  pointsAwarded: integer("points_awarded"),
+  openedAt: timestamp("opened_at").notNull().defaultNow(),
+  timerEndAt: timestamp("timer_end_at"), // When the client-side timer ends
+  rewardedAt: timestamp("rewarded_at"),
+});
+
 // ==================== INSERT SCHEMAS ====================
 
 export const insertUserSchema = createInsertSchema(users).omit({
@@ -246,6 +279,16 @@ export const insertBankAccountSchema = createInsertSchema(bankAccounts).omit({
   updatedAt: true,
 });
 
+export const insertStepsRunSchema = createInsertSchema(stepsRuns).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertStepClickSchema = createInsertSchema(stepClicks).omit({
+  id: true,
+  openedAt: true,
+});
+
 // ==================== TYPES ====================
 
 export type User = typeof users.$inferSelect;
@@ -277,6 +320,12 @@ export type InsertReferral = z.infer<typeof insertReferralSchema>;
 
 export type BankAccount = typeof bankAccounts.$inferSelect;
 export type InsertBankAccount = z.infer<typeof insertBankAccountSchema>;
+
+export type StepsRun = typeof stepsRuns.$inferSelect;
+export type InsertStepsRun = z.infer<typeof insertStepsRunSchema>;
+
+export type StepClick = typeof stepClicks.$inferSelect;
+export type InsertStepClick = z.infer<typeof insertStepClickSchema>;
 
 // ==================== API RESPONSE TYPES ====================
 
@@ -338,4 +387,39 @@ export interface WithdrawResponse {
   pointsDeducted: number;
   usdAmount: number;
   newBalance: number;
+}
+
+// Steps progression API types
+export interface StepInfo {
+  stepNumber: number;
+  status: 'locked' | 'available' | 'pending' | 'completed';
+  timerSeconds?: number; // Remaining seconds if in pending state
+  pointsAwarded?: number;
+}
+
+export interface StepsProgressResponse {
+  runDate: string;
+  currentStep: number;
+  completedSteps: number;
+  steps: StepInfo[];
+  dailyLimitReached: boolean;
+}
+
+export interface OpenStepRequest {
+  stepNumber: number;
+}
+
+export interface OpenStepResponse {
+  success: boolean;
+  clickId: string;
+  smartlinkUrl: string;
+  timerSeconds: number;
+  error?: string;
+}
+
+export interface StepPostbackResponse {
+  success: boolean;
+  pointsAwarded?: number;
+  stepNumber?: number;
+  error?: string;
 }
