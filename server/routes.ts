@@ -22,8 +22,14 @@ import {
   INAPP_REWARD_POINTS,
   REFERRAL_BONUS_PERCENT,
   REFERRAL_SIGNUP_BONUS,
+  MAX_STEPS_PER_DAY,
+  STEP_TIMER_MIN_SECONDS,
+  STEP_TIMER_MAX_SECONDS,
+  STEP_BASE_POINTS,
   type UserProfile,
   type CpaNetwork,
+  type StepInfo,
+  type StepsProgressResponse,
 } from "@shared/schema";
 import { getCopilotAdvice, type CopilotContext } from "./gemini";
 
@@ -846,6 +852,240 @@ export async function registerRoutes(
     } catch (error) {
       console.error('Copilot API error:', error);
       res.status(500).json({ error: 'Failed to get advice' });
+    }
+  });
+
+  // ==================== Steps Progression Routes ====================
+
+  // SmartLink base URL (configurable)
+  const SMARTLINK_BASE_URL = process.env.SMARTLINK_BASE_URL || 'https://681m2.bemobtrcks.com/go/';
+
+  // Helper: Generate random timer between min and max seconds
+  function getRandomTimer(): number {
+    return Math.floor(Math.random() * (STEP_TIMER_MAX_SECONDS - STEP_TIMER_MIN_SECONDS + 1)) + STEP_TIMER_MIN_SECONDS;
+  }
+
+  // Get user's steps progress for today
+  app.get('/api/steps/progress', requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = (req as any).user;
+      
+      // Get or create today's run
+      const run = await storage.getOrCreateTodayStepsRun(user.id);
+      const clicks = await storage.getStepClicksByRunId(run.id);
+      
+      // Build step info array
+      const steps: StepInfo[] = [];
+      const now = Date.now();
+      
+      for (let stepNum = 1; stepNum <= MAX_STEPS_PER_DAY; stepNum++) {
+        const click = clicks.find(c => c.stepNumber === stepNum);
+        
+        let status: 'locked' | 'available' | 'pending' | 'completed';
+        let timerSeconds: number | undefined;
+        let pointsAwarded: number | undefined;
+        
+        if (click) {
+          if (click.status === 'rewarded') {
+            status = 'completed';
+            pointsAwarded = click.pointsAwarded || STEP_BASE_POINTS;
+          } else if (click.status === 'timer_complete') {
+            status = 'completed';
+            pointsAwarded = click.pointsAwarded;
+          } else {
+            // Pending - check timer
+            status = 'pending';
+            if (click.timerEndAt) {
+              const timerEnd = new Date(click.timerEndAt).getTime();
+              timerSeconds = Math.max(0, Math.ceil((timerEnd - now) / 1000));
+              if (timerSeconds <= 0) {
+                status = 'completed';
+              }
+            }
+          }
+        } else if (stepNum === run.currentStep) {
+          status = 'available';
+        } else if (stepNum < run.currentStep) {
+          status = 'completed';
+        } else {
+          status = 'locked';
+        }
+        
+        steps.push({
+          stepNumber: stepNum,
+          status,
+          timerSeconds,
+          pointsAwarded,
+        });
+      }
+      
+      const response: StepsProgressResponse = {
+        runDate: run.runDateUtc,
+        currentStep: run.currentStep,
+        completedSteps: run.completedSteps,
+        steps,
+        dailyLimitReached: run.completedSteps >= MAX_STEPS_PER_DAY,
+      };
+      
+      res.json(response);
+    } catch (error) {
+      console.error('Error getting steps progress:', error);
+      res.status(500).json({ error: 'Failed to get steps progress' });
+    }
+  });
+
+  // Open a step (starts the SmartLink flow)
+  app.post('/api/open_step', requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = (req as any).user;
+      const { stepNumber } = req.body;
+      
+      // Validate step number
+      if (!stepNumber || stepNumber < 1 || stepNumber > MAX_STEPS_PER_DAY) {
+        return res.status(400).json({ error: 'Invalid step number' });
+      }
+      
+      // Get today's run
+      const run = await storage.getOrCreateTodayStepsRun(user.id);
+      
+      // Check daily limit
+      if (run.completedSteps >= MAX_STEPS_PER_DAY) {
+        return res.status(400).json({ 
+          error: 'Daily limit reached',
+          message: 'You have completed all 10 steps for today. Come back tomorrow!'
+        });
+      }
+      
+      // Check if step is available (must be sequential)
+      if (stepNumber !== run.currentStep) {
+        return res.status(400).json({ 
+          error: 'Step not available',
+          message: stepNumber < run.currentStep 
+            ? 'This step is already completed' 
+            : 'Complete previous steps first'
+        });
+      }
+      
+      // Check if there's already a pending click for this step
+      const existingPending = await storage.getPendingStepClickForUser(user.id, run.id);
+      if (existingPending && existingPending.stepNumber === stepNumber) {
+        // Return existing click info
+        const timerEnd = existingPending.timerEndAt 
+          ? new Date(existingPending.timerEndAt).getTime() 
+          : Date.now() + getRandomTimer() * 1000;
+        const timerSeconds = Math.max(0, Math.ceil((timerEnd - Date.now()) / 1000));
+        
+        return res.json({
+          success: true,
+          clickId: existingPending.clickId,
+          smartlinkUrl: existingPending.smartlinkUrl,
+          timerSeconds,
+        });
+      }
+      
+      // Generate unique click ID
+      const clickId = `step_${user.id}_${stepNumber}_${Date.now()}_${randomUUID().slice(0, 8)}`;
+      
+      // Build SmartLink URL with tracking parameters
+      const smartlinkUrl = `${SMARTLINK_BASE_URL}?step=${stepNumber}&subid=${user.id}&click_id=${clickId}`;
+      
+      // Set timer end time
+      const timerSeconds = getRandomTimer();
+      const timerEndAt = new Date(Date.now() + timerSeconds * 1000);
+      
+      // Create step click record
+      await storage.createStepClick({
+        userId: user.id,
+        runId: run.id,
+        stepNumber,
+        clickId,
+        smartlinkUrl,
+        status: 'pending',
+        timerEndAt,
+      });
+      
+      // Update run's lastOpenedAt
+      await storage.updateStepsRun(run.id, {
+        lastOpenedAt: new Date(),
+      });
+      
+      res.json({
+        success: true,
+        clickId,
+        smartlinkUrl,
+        timerSeconds,
+      });
+    } catch (error) {
+      console.error('Error opening step:', error);
+      res.status(500).json({ error: 'Failed to open step' });
+    }
+  });
+
+  // Complete step timer (client-side timer ended, advance to next step)
+  app.post('/api/steps/complete-timer', requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = (req as any).user;
+      const { clickId } = req.body;
+      
+      if (!clickId) {
+        return res.status(400).json({ error: 'Click ID required' });
+      }
+      
+      // Find the step click
+      const click = await storage.getStepClickByClickId(clickId);
+      if (!click) {
+        return res.status(404).json({ error: 'Click not found' });
+      }
+      
+      // Verify ownership
+      if (click.userId !== user.id) {
+        return res.status(403).json({ error: 'Unauthorized' });
+      }
+      
+      // Check if already processed
+      if (click.status !== 'pending') {
+        return res.json({ 
+          success: true, 
+          message: 'Step already processed',
+          status: click.status
+        });
+      }
+      
+      // Verify timer has actually ended (with 5 second grace)
+      if (click.timerEndAt) {
+        const timerEnd = new Date(click.timerEndAt).getTime();
+        const now = Date.now();
+        if (now < timerEnd - 5000) {
+          return res.status(400).json({ 
+            error: 'Timer not complete',
+            remainingSeconds: Math.ceil((timerEnd - now) / 1000)
+          });
+        }
+      }
+      
+      // Mark step as timer complete (not rewarded - that comes from postback)
+      await storage.updateStepClick(click.id, {
+        status: 'timer_complete',
+      });
+      
+      // Get the run and advance to next step
+      const run = await storage.getStepsRunByUserAndDate(user.id, new Date().toISOString().split('T')[0]);
+      if (run && click.stepNumber === run.currentStep) {
+        await storage.updateStepsRun(run.id, {
+          currentStep: Math.min(run.currentStep + 1, MAX_STEPS_PER_DAY + 1),
+          completedSteps: run.completedSteps + 1,
+          lastCompletedAt: new Date(),
+        });
+      }
+      
+      res.json({
+        success: true,
+        message: 'Timer complete, step unlocked',
+        nextStep: click.stepNumber + 1,
+      });
+    } catch (error) {
+      console.error('Error completing step timer:', error);
+      res.status(500).json({ error: 'Failed to complete step timer' });
     }
   });
 
