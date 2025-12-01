@@ -16,9 +16,8 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2 } from "lucide-react";
+import { Loader2, ChevronRight, Menu } from "lucide-react";
 import { Link } from "wouter";
-import vaultBgImage from "@assets/Gemini_Generated_Image_xxqnv9xxqnv9xxqn_1764572639869.png";
 
 const loginSchema = z.object({
   email: z.string().email("Please enter a valid email"),
@@ -67,107 +66,201 @@ export default function Login() {
   };
 
   return (
-    <div 
-      className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden"
-      style={{
-        backgroundImage: `url(${vaultBgImage})`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-        backgroundRepeat: 'no-repeat',
-      }}
-    >
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
-      
-      <div className="w-full max-w-md space-y-8 relative z-10">
-        <div className="text-center space-y-4">
-          <div className="flex items-center justify-center gap-3 mb-6">
-            <div className="w-12 h-12 rounded-full vaultbanks-logo flex items-center justify-center">
-              <span className="text-white font-bold text-lg">V</span>
+    <div className="min-h-screen vault-landing-bg overflow-auto">
+      {/* Top Navigation */}
+      <nav className="flex items-center justify-between px-6 py-4 border-b border-purple-900/30">
+        <div className="flex items-center gap-2">
+          <div className="w-10 h-10 rounded-full vaultbanks-logo flex items-center justify-center">
+            <span className="text-white font-bold text-sm">V</span>
+          </div>
+          <span className="text-xl font-bold text-white">
+            Vault<span className="text-purple-400">Banks</span>
+          </span>
+        </div>
+        
+        <div className="hidden md:flex items-center gap-8">
+          <span className="text-white font-medium border-b-2 border-purple-500 pb-1">Dashboard</span>
+          <span className="text-gray-400 hover:text-white cursor-pointer transition-colors">Accounts</span>
+          <span className="text-gray-400 hover:text-white cursor-pointer transition-colors">Settings</span>
+        </div>
+        
+        <button className="text-gray-400 hover:text-white md:hidden">
+          <Menu className="w-6 h-6" />
+        </button>
+        <div className="hidden md:block w-8" />
+      </nav>
+
+      {/* Main Content */}
+      <div className="px-4 md:px-8 py-6 max-w-7xl mx-auto">
+        {/* Hero Section */}
+        <div className="vault-hero-card rounded-3xl p-6 md:p-10 mb-6 relative overflow-hidden">
+          <div className="flex flex-col lg:flex-row items-center gap-8">
+            {/* Left Content */}
+            <div className="flex-1 z-10">
+              <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold vault-tagline-gradient leading-tight mb-8">
+                Freedom Isn't
+                <br />
+                Given. It's
+                <br />
+                Taken.
+              </h1>
+              
+              <Link href="/signup">
+                <Button className="vault-get-started-btn text-lg px-8 py-6 rounded-full font-semibold" data-testid="button-get-started">
+                  Get Started
+                </Button>
+              </Link>
             </div>
-            <h1 className="text-3xl font-bold text-white tracking-tight">
-              Vault<span className="text-purple-400">Banks</span>
-            </h1>
-          </div>
-          
-          <div className="space-y-2">
-            <h2 className="text-3xl md:text-4xl font-bold vault-tagline-gradient leading-tight">
-              Freedom Isn't Given.
-              <br />
-              It's Taken.
-            </h2>
+            
+            {/* Right Content - Knight Mascot */}
+            <div className="flex-1 flex justify-center lg:justify-end relative">
+              <div className="vault-knight-container">
+                {/* Floating Dollar Signs */}
+                <div className="vault-coin coin-1">$</div>
+                <div className="vault-coin coin-2">$</div>
+                <div className="vault-coin coin-3">$</div>
+                
+                {/* Knight SVG */}
+                <svg viewBox="0 0 200 280" className="vault-knight w-48 md:w-64 lg:w-72 h-auto">
+                  {/* Helmet */}
+                  <ellipse cx="100" cy="45" rx="45" ry="35" fill="none" stroke="#A855F7" strokeWidth="2" className="vault-knight-glow" />
+                  <path d="M70 45 L100 25 L130 45" fill="none" stroke="#A855F7" strokeWidth="2" className="vault-knight-glow" />
+                  <line x1="100" y1="25" x2="100" y2="15" stroke="#A855F7" strokeWidth="2" className="vault-knight-glow" />
+                  {/* Visor */}
+                  <path d="M65 50 Q100 65 135 50" fill="none" stroke="#A855F7" strokeWidth="2" className="vault-knight-glow" />
+                  <line x1="75" y1="55" x2="90" y2="55" stroke="#A855F7" strokeWidth="2" className="vault-knight-glow" />
+                  <line x1="110" y1="55" x2="125" y2="55" stroke="#A855F7" strokeWidth="2" className="vault-knight-glow" />
+                  
+                  {/* Neck */}
+                  <rect x="85" y="75" width="30" height="15" fill="none" stroke="#A855F7" strokeWidth="2" className="vault-knight-glow" />
+                  
+                  {/* Shoulders */}
+                  <ellipse cx="45" cy="110" rx="30" ry="20" fill="none" stroke="#A855F7" strokeWidth="2" className="vault-knight-glow" />
+                  <ellipse cx="155" cy="110" rx="30" ry="20" fill="none" stroke="#A855F7" strokeWidth="2" className="vault-knight-glow" />
+                  
+                  {/* Chest */}
+                  <path d="M55 95 L100 85 L145 95 L145 170 L100 185 L55 170 Z" fill="none" stroke="#A855F7" strokeWidth="2" className="vault-knight-glow" />
+                  {/* Chest detail lines */}
+                  <line x1="100" y1="95" x2="100" y2="175" stroke="#A855F7" strokeWidth="1.5" className="vault-knight-glow" />
+                  <path d="M70 110 Q100 125 130 110" fill="none" stroke="#A855F7" strokeWidth="1.5" className="vault-knight-glow" />
+                  <path d="M70 135 Q100 150 130 135" fill="none" stroke="#A855F7" strokeWidth="1.5" className="vault-knight-glow" />
+                  
+                  {/* Arms */}
+                  <path d="M20 115 L20 180 L35 185 L35 125" fill="none" stroke="#A855F7" strokeWidth="2" className="vault-knight-glow" />
+                  <path d="M180 115 L180 180 L165 185 L165 125" fill="none" stroke="#A855F7" strokeWidth="2" className="vault-knight-glow" />
+                  
+                  {/* Forearms */}
+                  <rect x="15" y="185" width="25" height="40" rx="5" fill="none" stroke="#A855F7" strokeWidth="2" className="vault-knight-glow" />
+                  <rect x="160" y="185" width="25" height="40" rx="5" fill="none" stroke="#A855F7" strokeWidth="2" className="vault-knight-glow" />
+                  
+                  {/* Hands */}
+                  <ellipse cx="27" cy="235" rx="15" ry="12" fill="none" stroke="#A855F7" strokeWidth="2" className="vault-knight-glow" />
+                  <ellipse cx="173" cy="235" rx="15" ry="12" fill="none" stroke="#A855F7" strokeWidth="2" className="vault-knight-glow" />
+                  
+                  {/* Belt */}
+                  <rect x="60" y="175" width="80" height="20" fill="none" stroke="#A855F7" strokeWidth="2" className="vault-knight-glow" />
+                  <rect x="90" y="175" width="20" height="20" fill="none" stroke="#A855F7" strokeWidth="2" className="vault-knight-glow" />
+                  
+                  {/* Legs */}
+                  <path d="M65 195 L55 270 L80 270 L85 200" fill="none" stroke="#A855F7" strokeWidth="2" className="vault-knight-glow" />
+                  <path d="M135 195 L145 270 L120 270 L115 200" fill="none" stroke="#A855F7" strokeWidth="2" className="vault-knight-glow" />
+                </svg>
+              </div>
+            </div>
           </div>
         </div>
 
-        <div className="vault-auth-card p-6 rounded-2xl">
-          <h3 className="text-xl font-semibold text-white mb-6">Sign In</h3>
-          
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
-              <FormField
-                control={form.control}
-                name="email"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-gray-300 text-sm">Email</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="email"
-                        placeholder="you@example.com"
-                        className="vault-input h-12"
-                        data-testid="input-email"
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+        {/* Bottom Section - Sign In & Dashboard */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Sign In Card */}
+          <div className="vault-bottom-card rounded-2xl p-6">
+            <h3 className="text-xl font-semibold text-white mb-6">Sign In</h3>
+            
+            <Form {...form}>
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+                <FormField
+                  control={form.control}
+                  name="email"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-gray-400 text-sm">Email</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="email"
+                          placeholder=""
+                          className="vault-input-alt h-12"
+                          data-testid="input-email"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
-              <FormField
-                control={form.control}
-                name="password"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-gray-300 text-sm">Password</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="password"
-                        placeholder="Enter your password"
-                        className="vault-input h-12"
-                        data-testid="input-password"
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                <FormField
+                  control={form.control}
+                  name="password"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-gray-400 text-sm">Password</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="password"
+                          placeholder=""
+                          className="vault-input-alt h-12"
+                          data-testid="input-password"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
-              <Button
-                type="submit"
-                className="w-full vault-button h-12 text-base font-semibold"
-                disabled={loginMutation.isPending}
-                data-testid="button-login"
-              >
-                {loginMutation.isPending ? (
-                  <>
-                    <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                    Signing in...
-                  </>
-                ) : (
-                  "Sign In"
-                )}
-              </Button>
-            </form>
-          </Form>
+                <Button
+                  type="submit"
+                  className="w-full vault-signin-btn h-12 text-base font-semibold rounded-full mt-2"
+                  disabled={loginMutation.isPending}
+                  data-testid="button-login"
+                >
+                  {loginMutation.isPending ? (
+                    <>
+                      <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                      Signing in...
+                    </>
+                  ) : (
+                    "Sign In"
+                  )}
+                </Button>
+              </form>
+            </Form>
+            
+            <p className="text-center text-sm text-gray-500 mt-4">
+              Don't have an account?{" "}
+              <Link href="/signup" className="text-purple-400 hover:text-purple-300" data-testid="link-signup">
+                Create one
+              </Link>
+            </p>
+          </div>
+
+          {/* Dashboard Preview Card */}
+          <div className="vault-bottom-card rounded-2xl p-6">
+            <h3 className="text-xl font-bold text-white mb-6">Dashboard</h3>
+            
+            <div className="space-y-4">
+              <div className="vault-dashboard-item flex items-center justify-between p-4 rounded-xl cursor-pointer">
+                <span className="text-gray-300 font-medium">Accounts</span>
+                <ChevronRight className="w-5 h-5 text-gray-500" />
+              </div>
+              
+              <div className="vault-dashboard-item flex items-center justify-between p-4 rounded-xl cursor-pointer">
+                <span className="text-gray-300 font-medium">Transactions</span>
+                <ChevronRight className="w-5 h-5 text-gray-500" />
+              </div>
+            </div>
+          </div>
         </div>
-
-        <p className="text-center text-sm text-gray-400">
-          Don't have an account?{" "}
-          <Link href="/signup" className="text-purple-400 hover:text-purple-300 font-medium" data-testid="link-signup">
-            Create one
-          </Link>
-        </p>
       </div>
     </div>
   );
