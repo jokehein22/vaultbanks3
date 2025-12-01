@@ -547,6 +547,134 @@ export async function registerRoutes(
     }
   });
 
+  // ==================== Bank Account ====================
+
+  app.get('/api/bank-account', requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = (req as any).user;
+      const bankAccount = await storage.getBankAccountByUserId(user.id);
+      
+      if (!bankAccount) {
+        return res.json({ saved: false });
+      }
+
+      res.json({
+        saved: true,
+        bankAccount: {
+          id: bankAccount.id,
+          fullName: bankAccount.fullName,
+          country: bankAccount.country,
+          bankName: bankAccount.bankName,
+          accountNumberLast4: bankAccount.accountNumber.slice(-4),
+          hasSwiftBic: !!bankAccount.swiftBic,
+          createdAt: bankAccount.createdAt,
+          updatedAt: bankAccount.updatedAt,
+        }
+      });
+    } catch (error) {
+      console.error('Error getting bank account:', error);
+      res.status(500).json({ error: 'Failed to get bank account' });
+    }
+  });
+
+  app.get('/api/bank-account/full', requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = (req as any).user;
+      const bankAccount = await storage.getBankAccountByUserId(user.id);
+      
+      if (!bankAccount) {
+        return res.status(404).json({ error: 'No saved bank account found' });
+      }
+
+      res.json({
+        id: bankAccount.id,
+        fullName: bankAccount.fullName,
+        country: bankAccount.country,
+        bankName: bankAccount.bankName,
+        accountNumber: bankAccount.accountNumber,
+        swiftBic: bankAccount.swiftBic || '',
+      });
+    } catch (error) {
+      console.error('Error getting full bank account:', error);
+      res.status(500).json({ error: 'Failed to get bank account' });
+    }
+  });
+
+  app.post('/api/bank-account', requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = (req as any).user;
+      const { fullName, country, bankName, accountNumber, swiftBic } = req.body;
+
+      if (!fullName || !country || !bankName || !accountNumber) {
+        return res.status(400).json({ error: 'Missing required bank information' });
+      }
+
+      const existingAccount = await storage.getBankAccountByUserId(user.id);
+
+      if (existingAccount) {
+        const updatedAccount = await storage.updateBankAccount(user.id, {
+          fullName,
+          country,
+          bankName,
+          accountNumber,
+          swiftBic: swiftBic || null,
+        });
+
+        return res.json({
+          message: 'Bank account updated successfully',
+          bankAccount: {
+            id: updatedAccount!.id,
+            fullName: updatedAccount!.fullName,
+            country: updatedAccount!.country,
+            bankName: updatedAccount!.bankName,
+            accountNumberLast4: updatedAccount!.accountNumber.slice(-4),
+            hasSwiftBic: !!updatedAccount!.swiftBic,
+          }
+        });
+      }
+
+      const newAccount = await storage.createBankAccount({
+        userId: user.id,
+        fullName,
+        country,
+        bankName,
+        accountNumber,
+        swiftBic: swiftBic || null,
+      });
+
+      res.json({
+        message: 'Bank account saved successfully',
+        bankAccount: {
+          id: newAccount.id,
+          fullName: newAccount.fullName,
+          country: newAccount.country,
+          bankName: newAccount.bankName,
+          accountNumberLast4: newAccount.accountNumber.slice(-4),
+          hasSwiftBic: !!newAccount.swiftBic,
+        }
+      });
+    } catch (error) {
+      console.error('Error saving bank account:', error);
+      res.status(500).json({ error: 'Failed to save bank account' });
+    }
+  });
+
+  app.delete('/api/bank-account', requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = (req as any).user;
+      const deleted = await storage.deleteBankAccount(user.id);
+
+      if (!deleted) {
+        return res.status(404).json({ error: 'No bank account found to delete' });
+      }
+
+      res.json({ message: 'Bank account deleted successfully' });
+    } catch (error) {
+      console.error('Error deleting bank account:', error);
+      res.status(500).json({ error: 'Failed to delete bank account' });
+    }
+  });
+
   // ==================== Rewarded Popup ====================
 
   app.post('/api/rewarded-popup', requireAuth, async (req: Request, res: Response) => {
