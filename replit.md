@@ -79,8 +79,22 @@ A gamified daily earning system with sequential unlocking and SmartLink integrat
 - **Daily Limit**: 10 steps per day, resets at midnight UTC
 - **Sequential Unlocking**: Must complete step N before accessing step N+1
 - **Timer System**: 20-40 second random timer per step
-- **SmartLink Integration**: Opens external SmartLink in new tab for each step
+- **SmartLink Integration**: Each step has a unique SmartLink URL that opens in new tab
 - **Postback Rewards**: CPA networks can send rewards via postback with step_ prefix click IDs
+
+### SmartLink URLs (configured in server/routes.ts)
+| Step | SmartLink URL |
+|------|---------------|
+| 1 | https://smrturl.co/8df5fc0 |
+| 2 | https://smrturl.co/a2b57e1 |
+| 3 | https://smrturl.co/e469d32 |
+| 4 | https://smrturl.co/21d6fe2 |
+| 5 | https://smrturl.co/64033c6 |
+| 6 | https://smrturl.co/32ed72a |
+| 7 | https://smrturl.co/b463ccd |
+| 8 | https://smrturl.co/2c9b751 |
+| 9 | https://smrturl.co/454fb74 |
+| 10 | https://smrturl.co/775c2d0 |
 
 ### Step Statuses
 - `locked` - Previous steps not completed

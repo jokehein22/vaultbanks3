@@ -958,8 +958,19 @@ export async function registerRoutes(
 
   // ==================== Steps Progression Routes ====================
 
-  // SmartLink base URL (configurable)
-  const SMARTLINK_BASE_URL = process.env.SMARTLINK_BASE_URL || 'https://681m2.bemobtrcks.com/go/';
+  // SmartLink URLs for each step (1-10)
+  const STEP_SMARTLINKS: Record<number, string> = {
+    1: 'https://smrturl.co/8df5fc0',
+    2: 'https://smrturl.co/a2b57e1',
+    3: 'https://smrturl.co/e469d32',
+    4: 'https://smrturl.co/21d6fe2',
+    5: 'https://smrturl.co/64033c6',
+    6: 'https://smrturl.co/32ed72a',
+    7: 'https://smrturl.co/b463ccd',
+    8: 'https://smrturl.co/2c9b751',
+    9: 'https://smrturl.co/454fb74',
+    10: 'https://smrturl.co/775c2d0',
+  };
 
   // Helper: Generate random timer between min and max seconds
   function getRandomTimer(): number {
@@ -1087,8 +1098,12 @@ export async function registerRoutes(
       // Generate unique click ID
       const clickId = `step_${user.id}_${stepNumber}_${Date.now()}_${randomUUID().slice(0, 8)}`;
       
-      // Build SmartLink URL with tracking parameters
-      const smartlinkUrl = `${SMARTLINK_BASE_URL}?step=${stepNumber}&subid=${user.id}&click_id=${clickId}`;
+      // Get the SmartLink URL for this step (with tracking parameters)
+      const baseSmartlink = STEP_SMARTLINKS[stepNumber];
+      if (!baseSmartlink) {
+        return res.status(400).json({ error: 'Invalid step configuration' });
+      }
+      const smartlinkUrl = `${baseSmartlink}?subid=${user.id}&click_id=${clickId}`;
       
       // Set timer end time
       const timerSeconds = getRandomTimer();
