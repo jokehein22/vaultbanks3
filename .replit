@@ -6,8 +6,8 @@ hidden = [".config", ".git", "generated-icon.png", "node_modules", "dist"]
 channel = "stable-24_05"
 
 [deployment]
-deploymentTarget = "cloudrun"
-build = ["sh", "-c", "npm start"]
+deploymentTarget = "static"
+build = ["sh", "-c", "npm build"]
 run = ["npm", "run", "start"]
 publicDir = "dist/public"
 
@@ -17,7 +17,7 @@ externalPort = 80
 
 [[ports]]
 localPort = 39205
-externalPort = 4200
+externalPort = 3003
 
 [[ports]]
 localPort = 41309
